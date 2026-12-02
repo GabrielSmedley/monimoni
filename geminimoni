@@ -1,0 +1,2981 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>通用恋爱互动模拟器 · 全平台防掉马版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"PingFang SC"', '"Microsoft YaHei"', 'Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: "PingFang SC", "Microsoft YaHei", Inter, system-ui, sans-serif; margin: 0; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+    .fade-in { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .kkt-bg { background-color: #B2C7D9; }
+    .kkt-me { background-color: #FEE500; color: #191919; }
+    .kkt-other { background-color: #FFFFFF; color: #191919; }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 h-screen overflow-hidden flex flex-col">
+
+  <!-- ==================== GLOBAL TOAST ==================== -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== GLOBAL LOADING OVERLAY ==================== -->
+  <div id="loadingOverlay" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-5 shadow-2xl flex items-center gap-4 max-w-sm w-[90%]">
+      <div class="w-7 h-7 rounded-full border-2 border-amber-500 border-t-transparent animate-spin shrink-0"></div>
+      <div class="min-w-0">
+        <div id="loadingTitle" class="text-sm font-bold">正在生成...</div>
+        <div id="loadingSub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">请稍候</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOM CONFIRM MODAL ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-[95] hidden items-center justify-center bg-black/65 backdrop-blur-sm p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <h3 id="confirmTitle" class="text-sm font-bold">请确认操作</h3>
+      <p id="confirmMessage" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="resolveCustomConfirm(false)" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">取消</button>
+        <button onclick="resolveCustomConfirm(true)" class="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 1: PURE BLANK 3-STEP WIZARD ==================== -->
+  <div id="wizardView" class="flex-1 flex flex-col h-full overflow-hidden">
+    <header class="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center text-white font-bold text-sm shrink-0">恋</div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold truncate">通用恋爱互动模拟器 · 全平台防掉马版</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">纯空白启动台 · 线下日常 / KakaoTalk / X 主页 / X 私信</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnWizardResume" onclick="enterWorkspaceDirectly()" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-semibold hover:bg-amber-500/25">返回当前存档</button>
+        <button onclick="triggerImportJson()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-medium hover:bg-slate-200 dark:hover:bg-slate-700">📥 导入存档</button>
+        <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs hover:bg-slate-200 dark:hover:bg-slate-700" title="切换明暗主题">🌗</button>
+      </div>
+    </header>
+
+    <!-- Stepper -->
+    <div class="shrink-0 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5">
+      <div class="max-w-4xl mx-auto flex items-center justify-center gap-2 sm:gap-6 text-xs font-semibold">
+        <div id="stepInd1" class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+          <span class="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center text-[11px]">1</span>
+          <span>粘贴指令</span>
+        </div>
+        <div class="w-8 h-px bg-slate-300 dark:bg-slate-700"></div>
+        <div id="stepInd2" class="flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
+          <span class="w-5 h-5 rounded-full bg-slate-300 dark:bg-slate-700 text-white flex items-center justify-center text-[11px]">2</span>
+          <span>人设、男主与账号预览</span>
+        </div>
+        <div class="w-8 h-px bg-slate-300 dark:bg-slate-700"></div>
+        <div id="stepInd3" class="flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
+          <span class="w-5 h-5 rounded-full bg-slate-300 dark:bg-slate-700 text-white flex items-center justify-center text-[11px]">3</span>
+          <span>进入游玩</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 1 -->
+    <div id="wizardStep1" class="flex-1 overflow-y-auto p-4 sm:p-6">
+      <div class="max-w-4xl mx-auto space-y-5 pb-8">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">📜 第一步：粘贴你的模拟器核心指令</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">纯空白启动台，无任何预设模板。粘贴你的完整协议、文风规范与角色设定。</p>
+            </div>
+            <span id="wizPromptCount" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">0 字</span>
+          </div>
+          <textarea
+            id="wizSystemPrompt"
+            rows="11"
+            oninput="updateWizPromptCount()"
+            placeholder="请在此粘贴你的完整模拟器指令..."
+            class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-500/50 resize-y"
+          ></textarea>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold">🌍 世界书模块（可选）</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">可分条挂载额外世界观、行业生态、舆论规则等，四视图全部生效。</p>
+            </div>
+            <button onclick="openWorldbookModal()" class="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-bold hover:bg-amber-500/25">＋ 添加模块</button>
+          </div>
+          <div id="wizWorldbookList" class="space-y-2"></div>
+        </div>
+
+        <details class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <summary class="text-sm font-bold cursor-pointer select-none flex items-center justify-between">
+            <span>🤖 AI 引擎设置（默认内置 Gemini API，免 Key 开箱即用）</span>
+            <span class="text-xs text-slate-400 font-normal">点击展开</span>
+          </summary>
+          <div class="mt-4 space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div class="flex flex-wrap gap-3 text-xs">
+              <label class="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+                <input type="radio" name="wizEngine" value="gemini" onchange="onWizEngineChange('gemini')" checked class="accent-amber-500" />
+                <span class="font-semibold">Gemini 引擎（预览免 Key / 本地可填 Key）</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+                <input type="radio" name="wizEngine" value="openai" onchange="onWizEngineChange('openai')" class="accent-amber-500" />
+                <span class="font-semibold">自定义 OpenAI 兼容接口</span>
+              </label>
+            </div>
+            <div id="wizGeminiFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input id="wizGeminiKey" type="password" placeholder="可选：本地游玩时填 Gemini API Key (AIza...)" class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs focus:outline-none focus:border-amber-500" />
+              <input id="wizGeminiModel" type="text" placeholder="可选：自定义模型名 (留空默认 gemini-3-flash-preview)" class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-mono focus:outline-none focus:border-amber-500" />
+            </div>
+            <div id="wizOpenaiFields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input id="wizApiBase" type="text" placeholder="Base URL (如 https://api.openai.com/v1)" class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs focus:outline-none focus:border-amber-500" />
+              <input id="wizApiKey" type="password" placeholder="API Key (sk-...)" class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs focus:outline-none focus:border-amber-500" />
+              <input id="wizApiModel" type="text" placeholder="Model (如 gpt-4o / deepseek-chat)" class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div id="wizardStep2" class="hidden flex-1 overflow-y-auto p-4 sm:p-6">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 pb-8">
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold">👤 玩家人设（可选填）</h2>
+              <label class="flex items-center gap-1.5 text-xs cursor-pointer select-none">
+                <input id="wizDynamicBlank" type="checkbox" onchange="togglePlayerDynamicBlank(this.checked)" class="accent-amber-500 w-4 h-4 rounded" />
+                <span class="font-medium text-amber-600 dark:text-amber-400">动态镜像留白模式</span>
+              </label>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">开启“动态镜像留白模式”后，系统不预设你的性格标签，完全由 AI 根据你的言行动态反馈。</p>
+            <div class="space-y-2.5 text-xs">
+              <div>
+                <label class="block text-slate-500 dark:text-slate-400 mb-1">姓名 / 称呼</label>
+                <input id="wizPlayerName" type="text" placeholder="留空则默认为“你”" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 focus:outline-none focus:border-amber-500" />
+              </div>
+              <div>
+                <label class="block text-slate-500 dark:text-slate-400 mb-1">身份 / 职业</label>
+                <input id="wizPlayerIdentity" type="text" placeholder="如：新晋经纪人、摄影师、大学生..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 focus:outline-none focus:border-amber-500" />
+              </div>
+              <div id="wizPlayerExtraWrap" class="space-y-2.5">
+                <div>
+                  <label class="block text-slate-500 dark:text-slate-400 mb-1">外貌与气质</label>
+                  <input id="wizPlayerAppearance" type="text" placeholder="可选填外貌印象、穿搭风格等..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 focus:outline-none focus:border-amber-500" />
+                </div>
+                <div>
+                  <label class="block text-slate-500 dark:text-slate-400 mb-1">性格与补充</label>
+                  <textarea id="wizPlayerTraits" rows="2" placeholder="可选填性格特质或与男主的初始渊源..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 focus:outline-none focus:border-amber-500 resize-none"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold">📱 玩家社交账号预览</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">全账号记忆互通；匿名小号🔒默认开启「🎭 身份隔离」防掉马。</p>
+              </div>
+              <button onclick="openAccountModal('player', null)" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-bold hover:bg-amber-500/25 shrink-0">＋ 添加玩家账号</button>
+            </div>
+            <div id="wizPlayerAccountsList" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2 class="text-sm font-bold">✨ 可攻略男主与账号预览卡片</h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">勾选启用男主，单选指定首发男主。男主匿名小号🔒已自动采用脱敏马甲名，绝不在 X 时间线泄露真名。</p>
+              </div>
+              <button onclick="openCharModal(null)" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400 transition-colors">＋ 添加自定义男主</button>
+            </div>
+            <div id="wizRosterList" class="space-y-4"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sticky Wizard Footer -->
+    <footer class="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3">
+      <div id="wizFooter1" class="max-w-4xl mx-auto flex items-center justify-between flex-wrap gap-2">
+        <button onclick="saveWizardDraft(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">💾 仅保存指令草稿</button>
+        <div class="flex items-center gap-2">
+          <button onclick="goToWizardStep2(false)" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold">跳过解析，直接手动填写</button>
+          <button onclick="goToWizardStep2(true)" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors">下一步：解析男主并填写人设 →</button>
+        </div>
+      </div>
+      <div id="wizFooter2" class="hidden max-w-6xl mx-auto flex items-center justify-between flex-wrap gap-2">
+        <button onclick="setWizardStep(1)" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold">← 返回修改指令</button>
+        <div class="flex items-center gap-2">
+          <button onclick="saveWizardDraft(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">💾 保存草稿</button>
+          <button onclick="launchSimulator()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:opacity-95 text-white text-xs font-bold shadow-md">✨ 确认配置并进入模拟器</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== VIEW 2: MAIN SIMULATOR WORKSPACE ==================== -->
+  <div id="workspaceView" class="hidden flex-1 flex h-full overflow-hidden relative">
+    <div id="sidebarBackdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="leftSidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-80 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center text-white font-bold text-xs shrink-0">恋</div>
+          <span class="text-sm font-bold truncate">全平台防掉马模拟器</span>
+        </div>
+        <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 text-slate-400 hover:text-slate-200">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">当前互动男主</span>
+            <button onclick="openCharModal(null)" class="text-[11px] text-amber-600 dark:text-amber-400 hover:underline font-semibold">＋ 新增男主</button>
+          </div>
+          <div id="wsCharList" class="space-y-1.5"></div>
+          <div class="grid grid-cols-2 gap-1.5 pt-1">
+            <button onclick="rerollOpening()" class="py-1.5 px-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-semibold text-center">🎲 重随开场</button>
+            <button onclick="resetToNewBlankSim()" class="py-1.5 px-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/15 hover:text-rose-500 text-[11px] font-semibold text-center">＋ 新建空白</button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">男主账号预览（点击切换）</span>
+            <button onclick="openAccountModal('char', state.activeCharId)" class="text-[11px] text-amber-600 dark:text-amber-400 hover:underline font-semibold">＋ 添加男主账号</button>
+          </div>
+          <div id="wsCharAccPreviewList" class="space-y-2"></div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">玩家账号预览</span>
+            <button onclick="openAccountModal('player', null)" class="text-[11px] text-amber-600 dark:text-amber-400 hover:underline font-semibold">＋ 添加玩家账号</button>
+          </div>
+          <div id="wsPlayerAccPreviewList" class="space-y-2"></div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-gradient-to-br from-amber-500/10 to-indigo-500/10 border border-amber-500/25 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold">🧠 记忆与身份控制台</span>
+            <span id="sidebarMemBadge" class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">记忆互通</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            全账号记忆连贯互通；匿名小号🔒独立开启「🎭 身份隔离」与脱敏防掉马。
+          </p>
+          <button onclick="openMemoryModal()" class="w-full py-1.5 px-3 rounded-xl bg-white/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-amber-500 text-xs font-bold text-amber-600 dark:text-amber-400 transition-colors">
+            ⚙️ 打开记忆与身份控制台
+          </button>
+        </div>
+      </div>
+
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2 text-xs">
+        <button onclick="openConfigModal('prompt')" class="col-span-2 py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-semibold text-left flex items-center gap-2">
+          <span>⚙️</span><span>配置中心 (指令/人设/引擎/备份)</span>
+        </button>
+        <button onclick="openConfigModal('backup')" class="py-2 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-medium text-center">📦 导出/导入</button>
+        <button onclick="toggleTheme()" class="py-2 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-medium text-center">🌗 切换明暗</button>
+      </div>
+    </aside>
+
+    <!-- Main Right Content Area -->
+    <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <header class="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs">☰</button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h2 id="wsTitle" class="text-sm font-bold truncate">男主</h2>
+              <span id="wsRoleBadge" class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold truncate max-w-[120px]"></span>
+            </div>
+            <div id="wsSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">线下日常</div>
+          </div>
+        </div>
+
+        <div class="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 shrink-0 overflow-x-auto">
+          <button id="tab-offline" onclick="switchView('offline')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap">📖 线下日常</button>
+          <button id="tab-kkt" onclick="switchView('kkt')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap">💛 KakaoTalk</button>
+          <button id="tab-x_feed" onclick="switchView('x_feed')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap">𝕏 X 主页</button>
+          <button id="tab-x_dm" onclick="switchView('x_dm')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap">📩 X 私信</button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnTopDm" onclick="openDmModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-violet-500/15 hover:bg-violet-500/25 text-violet-600 dark:text-violet-300 border border-violet-500/30 transition-colors" title="打开 DM 导演控制台，游戏进行中随时修改设定">🎬 DM</button>
+          <button id="topStatusPill" onclick="openMemoryModal()" class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition-colors"></button>
+        </div>
+      </header>
+
+      <!-- Offline Scene & Memory Banner -->
+      <div id="offlineSubBar" class="hidden shrink-0 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div onclick="openSceneModal()" class="flex items-center flex-wrap gap-x-4 gap-y-1 cursor-pointer hover:text-amber-500 transition-colors">
+          <span>🕒 <strong id="sceneTimeDisp">傍晚</strong></span>
+          <span>📍 <strong id="sceneLocDisp">初始场景</strong></span>
+          <span>🌤️ <span id="sceneWeatherDisp" class="text-slate-500 dark:text-slate-400">微风</span></span>
+          <span class="text-[11px] text-amber-600 dark:text-amber-400 underline">编辑场景</span>
+        </div>
+        <button onclick="openMemoryModal()" id="offlineSyncBanner" class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 font-medium">
+          🧠 全平台记忆互通中
+        </button>
+      </div>
+
+      <!-- Online Dual-Account Switcher Bar (KKT & X DM) -->
+      <div id="dualAccBar" class="hidden shrink-0 px-4 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center flex-wrap gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="opacity-75">男主账号:</span>
+            <select id="selCharAcc" onchange="onSelectCharAcc(this.value)" class="rounded-lg px-2.5 py-1 text-xs font-semibold border focus:outline-none"></select>
+          </div>
+          <span class="opacity-50">↔</span>
+          <div class="flex items-center gap-1.5">
+            <span class="opacity-75">我方账号:</span>
+            <select id="selPlayerAcc" onchange="onSelectPlayerAcc(this.value)" class="rounded-lg px-2.5 py-1 text-xs font-semibold border focus:outline-none"></select>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="dualAccIsoTag" onclick="openMemoryModal()" class="cursor-pointer px-2.5 py-1 rounded-full text-[11px] font-bold"></span>
+          <button onclick="cleanCurrentOnlineThread()" class="px-2.5 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-xs transition-colors" title="一键清除本页残留的旁白、提示与选项气泡">
+            🧹 净化本页杂项
+          </button>
+          <button id="btnNpcFirst" onclick="triggerNpcMessage()" class="px-3 py-1 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors">
+            💬 让对方主动发消息
+          </button>
+        </div>
+      </div>
+
+      <!-- STREAM A: OFFLINE / KKT / X DM -->
+      <div id="chatScrollArea" class="flex-1 overflow-y-auto px-4 py-5 space-y-4">
+        <div id="chatMessagesList" class="max-w-3xl mx-auto space-y-4"></div>
+      </div>
+
+      <!-- STREAM B: X FEED (TWITTER DARK UI) -->
+      <div id="xFeedArea" class="hidden flex-1 overflow-y-auto bg-black text-white">
+        <div class="max-w-2xl mx-auto min-h-full border-x border-[#2F3336] pb-16">
+          <div class="sticky top-0 z-10 bg-black/90 backdrop-blur-md border-b border-[#2F3336] px-4 py-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-[11px] text-slate-400 shrink-0">我方登录:</span>
+                <select id="xFeedPlayerSel" onchange="onSelectXFeedPlayerAcc(this.value)" class="rounded-full bg-[#16181C] border border-[#2F3336] px-3 py-1 text-xs font-semibold text-white focus:outline-none focus:border-[#1D9BF0]"></select>
+                <button onclick="openAccountModal('player', null)" class="px-2.5 py-1 rounded-full bg-[#16181C] hover:bg-[#2F3336] border border-[#2F3336] text-[11px] font-bold text-[#1D9BF0]">＋ 新建账号</button>
+              </div>
+              <button id="xFeedIsoBadge" onclick="openMemoryModal()" class="text-[11px] px-2.5 py-1 rounded-full font-bold"></button>
+            </div>
+            <div class="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-[#2F3336]/70">
+              <div id="xFeedCharTabs" class="flex items-center gap-1.5 overflow-x-auto"></div>
+              <button id="btnGenTweet" onclick="generateMaleLeadTweet()" class="px-3.5 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1a8cd8] text-white text-xs font-bold shrink-0 transition-colors">
+                ✨ 刷新/生成男主新动态
+              </button>
+            </div>
+            <div id="xFeedRuleBanner" class="px-3 py-1.5 rounded-xl text-[11px] leading-snug border"></div>
+          </div>
+
+          <!-- Tweet Composer -->
+          <div class="p-4 border-b border-[#2F3336] flex gap-3">
+            <div id="xCompAvatar" class="w-10 h-10 rounded-full bg-[#1D9BF0]/20 border border-[#1D9BF0]/40 text-[#1D9BF0] flex items-center justify-center font-bold text-base shrink-0">我</div>
+            <div class="flex-1 min-w-0 space-y-2.5">
+              <div class="flex items-center gap-1.5 text-xs flex-wrap">
+                <span id="xCompName" class="font-bold text-white"></span>
+                <span id="xCompHandle" class="text-slate-500 font-mono"></span>
+                <span id="xCompIso" class="text-[11px] px-2 py-0.5 rounded-full"></span>
+              </div>
+              <textarea id="xCompText" rows="2" placeholder="有什么新鲜事？以当前登录账号发布推文..." class="w-full bg-transparent text-[15px] text-white placeholder-slate-500 focus:outline-none resize-none"></textarea>
+              <div class="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-[#2F3336]/70">
+                <input id="xCompImg" type="text" placeholder="🖼️ [配图描述]（可选，如：便利店冰美式）" class="flex-1 min-w-[180px] rounded-full bg-[#16181C] border border-[#2F3336] px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-[#1D9BF0]" />
+                <button id="btnPostTweet" onclick="publishPlayerTweet()" class="px-4 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1a8cd8] text-white text-xs font-bold">发推</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="xFeedList" class="divide-y divide-[#2F3336]"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Input Bar -->
+      <footer id="chatInputFooter" class="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5">
+        <div class="max-w-3xl mx-auto space-y-2">
+          <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <button id="btnBarDm" onclick="openDmModal()" class="px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-600 dark:text-violet-300 hover:bg-violet-500/25 font-bold">🎬 DM 改设定</button>
+              <button onclick="regenerateLastReply()" class="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">🔄 重新生成</button>
+              <button onclick="undoLastTurn()" class="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">↩️ 撤回上一轮</button>
+              <button onclick="clearCurrentThread()" class="px-2 py-1 rounded-lg hover:bg-rose-500/10 hover:text-rose-500">🗑️ 清空当前频道</button>
+            </div>
+            <span class="hidden sm:inline opacity-70">双击任意消息可在线编辑</span>
+          </div>
+          <div class="flex items-end gap-2">
+            <textarea
+              id="chatInput"
+              rows="1"
+              onkeydown="handleChatKeydown(event)"
+              placeholder="输入你的行动或台词... (Enter 发送，Shift+Enter 换行)"
+              class="flex-1 rounded-2xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50 resize-none max-h-36"
+            ></textarea>
+            <button id="btnSendMsg" onclick="sendUserMessage()" class="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shrink-0 transition-colors disabled:opacity-40">发送</button>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: CONFIG CENTER ==================== -->
+  <div id="configModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-5">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-4xl w-full h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="shrink-0 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 overflow-x-auto">
+          <button id="cfgTab-prompt" onclick="switchConfigTab('prompt')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">📜 核心指令</button>
+          <button id="cfgTab-worldbook" onclick="switchConfigTab('worldbook')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">🌍 世界书</button>
+          <button id="cfgTab-persona" onclick="switchConfigTab('persona')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">👤 玩家人设</button>
+          <button id="cfgTab-api" onclick="switchConfigTab('api')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">🤖 AI 引擎</button>
+          <button id="cfgTab-backup" onclick="switchConfigTab('backup')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">📦 备份与恢复</button>
+        </div>
+        <button onclick="closeModal('configModal')" class="p-1.5 text-slate-400 hover:text-slate-200 shrink-0">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5">
+        <div id="cfgPanel-prompt" class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-600 dark:text-slate-300">模拟器核心底层指令（System Prompt）</span>
+            <span id="cfgPromptChars" class="text-xs font-mono text-slate-400">0 字</span>
+          </div>
+          <textarea id="cfgSystemPrompt" rows="16" oninput="markConfigUnsaved()" placeholder="在此粘贴或修改你的完整模拟器指令..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-500/50"></textarea>
+        </div>
+
+        <div id="cfgPanel-worldbook" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-500 dark:text-slate-400">已启用的世界书模块会自动注入到四视图的所有对话与推文中。</span>
+            <button onclick="openWorldbookModal()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">＋ 添加世界书</button>
+          </div>
+          <div id="cfgWorldbookList" class="space-y-2.5"></div>
+        </div>
+
+        <div id="cfgPanel-persona" class="hidden space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold">👤 玩家人设</h4>
+                <label class="flex items-center gap-1.5 text-xs cursor-pointer">
+                  <input id="cfgDynamicBlank" type="checkbox" onchange="markConfigUnsaved()" class="accent-amber-500" />
+                  <span>动态镜像留白</span>
+                </label>
+              </div>
+              <input id="cfgPlayerName" type="text" oninput="markConfigUnsaved()" placeholder="玩家姓名/称呼" class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+              <input id="cfgPlayerIdentity" type="text" oninput="markConfigUnsaved()" placeholder="身份/职业" class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+              <input id="cfgPlayerAppearance" type="text" oninput="markConfigUnsaved()" placeholder="外貌与气质" class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+              <textarea id="cfgPlayerTraits" rows="2" oninput="markConfigUnsaved()" placeholder="性格与补充" class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs resize-none"></textarea>
+              <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold">玩家社交账号</span>
+                  <button onclick="openAccountModal('player', null)" class="text-xs text-amber-500 font-bold">＋ 添加</button>
+                </div>
+                <div id="cfgPlayerAccList" class="space-y-2"></div>
+              </div>
+            </div>
+
+            <div class="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold">✨ 男主与多账号管理</h4>
+                <button onclick="openCharModal(null)" class="text-xs text-amber-500 font-bold">＋ 新增男主</button>
+              </div>
+              <div id="cfgRosterList" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="cfgPanel-api" class="hidden space-y-4">
+          <div class="flex flex-wrap gap-3 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+              <input type="radio" name="cfgEngine" value="gemini" onchange="onCfgEngineChange('gemini')" class="accent-amber-500" />
+              <span class="font-bold">Gemini 引擎（预览免 Key / 本地可填 Key）</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+              <input type="radio" name="cfgEngine" value="openai" onchange="onCfgEngineChange('openai')" class="accent-amber-500" />
+              <span class="font-bold">自定义 OpenAI 兼容接口</span>
+            </label>
+          </div>
+
+          <div id="cfgGeminiFields" class="space-y-3 max-w-lg p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <div class="space-y-1.5">
+              <label class="block text-xs font-bold text-slate-600 dark:text-slate-300">可选：自定义 Gemini API Key（下载到本地浏览器独立游玩时填写）</label>
+              <input id="cfgGeminiKey" type="password" oninput="markConfigUnsaved()" placeholder="在当前预览内留空即可；本地打开时填入 AIza..." class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+            </div>
+            <div class="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <label class="block text-xs font-bold text-slate-600 dark:text-slate-300">可选：自定义 Gemini 模型名（留空使用默认内置模型）</label>
+              <input id="cfgGeminiModel" type="text" oninput="markConfigUnsaved()" placeholder="留空默认 gemini-3-flash-preview，或点下方快捷填入" class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-mono" />
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <button type="button" onclick="setCfgGeminiModel('gemini-2.5-flash-lite')" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">⚡ Flash-Lite (免费高额度)</button>
+                <button type="button" onclick="setCfgGeminiModel('gemini-3-flash-preview')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[11px] font-semibold">✨ 3-Flash (默认均衡)</button>
+                <button type="button" onclick="setCfgGeminiModel('gemini-2.5-flash')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-[11px] font-semibold">💎 2.5-Flash</button>
+                <button type="button" onclick="setCfgGeminiModel('gemini-2.5-pro')" class="px-2.5 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 text-violet-700 dark:text-violet-300 text-[11px] font-semibold">👑 Pro (高阶/需付费)</button>
+                <button type="button" onclick="setCfgGeminiModel('')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold">↺ 恢复默认</button>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">提示：在当前预览窗口游玩时两个框都保持留空即可。若下载成 `.html` 在外部浏览器打开，填入你在 Google AI Studio 申请的 API Key 并选择模型即可畅玩。</p>
+          </div>
+
+          <div id="cfgOpenaiFields" class="hidden space-y-3 max-w-lg p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">Base URL</label>
+              <input id="cfgApiBase" type="text" oninput="markConfigUnsaved()" placeholder="https://api.openai.com/v1" class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">API Key</label>
+              <input id="cfgApiKey" type="password" oninput="markConfigUnsaved()" placeholder="sk-..." class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">Model 名称</label>
+              <input id="cfgApiModel" type="text" oninput="markConfigUnsaved()" placeholder="gpt-4o / deepseek-chat" class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <div id="cfgPanel-backup" class="hidden space-y-4">
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+            <h4 class="text-sm font-bold">📦 永久备份与跨设备恢复 (.json)</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">一键导出包含核心指令、世界书、玩家人设、男主与多账号、DM 设定、四视图完整记录及记忆/身份隔离设置的 `.json` 存档文件。</p>
+            <div class="flex flex-wrap gap-3 pt-1">
+              <button onclick="exportJsonBackup()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">⬇️ 导出完整存档 (.json)</button>
+              <button onclick="triggerImportJson()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold">⬆️ 导入存档 (.json)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PERMANENTLY FIXED BOTTOM SAVE BAR -->
+      <div class="shrink-0 px-5 py-3 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs">
+          <span id="cfgSaveDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span id="cfgSaveStatus" class="font-medium text-slate-600 dark:text-slate-300">已保存至本地</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="closeModal('configModal')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">关闭</button>
+          <button onclick="saveConfigModal()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition-colors">💾 保存并应用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MEMORY & IDENTITY CONSOLE ==================== -->
+  <div id="memoryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold">🧠 记忆互通 & 🎭 身份隔离控制台</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">全账号记忆互通（同一个人不会失忆），匿名小号独立开启身份隔离与脱敏防掉马</p>
+        </div>
+        <button onclick="closeModal('memoryModal')" class="text-slate-400 hover:text-slate-200">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-700 dark:text-indigo-300 leading-relaxed space-y-1">
+          <div><strong>🧠 跨平台记忆互通：</strong>无论大号还是小号，背后都是同一个人。在线下、KKT、X 主页与 X 私信中记忆实时同步。</div>
+          <div><strong>🎭 匿名身份隔离 & 防掉马：</strong>玩家匿名小号不会被认成现实中的你；男主匿名小号在 X 主页发推时严格脱敏，绝不泄露真名或现实定位信息。</div>
+        </div>
+
+        <label class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
+          <div>
+            <div class="text-xs font-bold">🌐 全局跨平台记忆互通（含匿名小号）</div>
+            <div class="text-[11px] text-slate-500">开启后自动同步近期跨平台互动记忆并直接注入本轮上下文</div>
+          </div>
+          <input id="memGlobalToggle" type="checkbox" onchange="toggleGlobalMemory(this.checked)" class="w-4 h-4 accent-amber-500" />
+        </label>
+
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-slate-500">👤 玩家账号 · 身份隔离状态</div>
+          <div id="memPlayerList" class="space-y-2"></div>
+        </div>
+
+        <div class="space-y-2">
+          <div id="memCharTitle" class="text-xs font-bold text-slate-500">✨ 当前男主账号 · 身份隔离状态</div>
+          <div id="memCharList" class="space-y-2"></div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div class="text-xs font-bold text-slate-500">🔍 当前跨平台实时同步记忆预览（将自动注入 AI）</div>
+          <pre id="memSyncPreview" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 whitespace-pre-wrap max-h-40 overflow-y-auto leading-relaxed font-sans"></pre>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <button onclick="closeModal('memoryModal')" class="px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DM DIRECTOR CONSOLE ==================== -->
+  <div id="dmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-3">
+    <div class="bg-white dark:bg-slate-900 border border-violet-500/30 rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-violet-500/10">
+        <div>
+          <h3 class="text-sm font-bold text-violet-700 dark:text-violet-300">🎬 DM 场外导演指令（游戏内实时修改设定）</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">注入至提示词最末尾最高优先级，直接覆盖旧历史惯性，四视图实时生效</p>
+        </div>
+        <button onclick="closeModal('dmModal')" class="p-1 text-slate-400 hover:text-slate-200">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold">📌 常驻临时设定 / 规则覆盖（持续生效，随时开关）</span>
+            <span id="dmActiveCount" class="text-[11px] font-bold text-violet-500">0 条生效中</span>
+          </div>
+          <div class="flex gap-2">
+            <input id="dmNewRuleInput" type="text" onkeydown="if(event.key==='Enter') addDmRule()" placeholder="例：男主小号只发音乐/日常碎碎念；或：男主现在已经知道这件事..." class="flex-1 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs focus:outline-none focus:border-violet-500" />
+            <button onclick="addDmRule()" class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold shrink-0">＋ 添加生效</button>
+          </div>
+          <div id="dmRulesList" class="space-y-2"></div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+          <div>
+            <span class="text-xs font-bold">⚡ 单次即时场外指令（立刻纠偏 / 推进剧情）</span>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">直接对下一轮回复下达导演要求（如：让对方主动提起刚才在线下/KKT聊过的事，或修正上一轮语气/翻译）</p>
+          </div>
+          <textarea id="dmOneShotInput" rows="3" placeholder="输入你希望 AI 立刻执行的临时场外指令..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3 text-xs leading-relaxed focus:outline-none focus:border-violet-500 resize-none"></textarea>
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <button onclick="executeDmOneShot(true)" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold">🔄 按此指令重生成上一轮</button>
+            <button onclick="executeDmOneShot(false)" class="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:opacity-95 text-white text-xs font-bold shadow">⚡ 立即执行并生成回复</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-950">
+        <span class="text-[11px] text-slate-500">所有常驻 DM 指令会自动保存至本地与 JSON 备份</span>
+        <button onclick="closeModal('dmModal')" class="px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD/EDIT SOCIAL ACCOUNT ==================== -->
+  <div id="accountModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="accModalTitle" class="text-sm font-bold">添加社交账号</h3>
+        <button onclick="closeModal('accountModal')" class="text-slate-400">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">实时预览卡片</div>
+        <div id="accLivePreview" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-inner"></div>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-[11px] text-slate-500">账号类型</label>
+            <button id="btnGenMask" type="button" onclick="applyRandomMaskedAlias()" class="hidden px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-bold hover:bg-amber-500/25">🎲 随机生成脱敏马甲</button>
+          </div>
+          <select id="amType" onchange="onAccTypeChange(this.value)" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2">
+            <option value="public">公开大号（默认身份已关联）</option>
+            <option value="private">私人号（默认身份已关联）</option>
+            <option value="anonymous">匿名小号 🔒（脱敏马甲 + 默认身份隔离）</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2">
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">头像 Emoji</label>
+            <input id="amAvatar" type="text" maxlength="4" oninput="updateAccLivePreview()" placeholder="🌑" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-center text-sm" />
+          </div>
+          <div class="col-span-3">
+            <label class="block text-[11px] text-slate-500 mb-1">账号昵称（匿名小号切勿填真名）</label>
+            <input id="amName" type="text" oninput="updateAccLivePreview()" placeholder="如：. 或 m. 或 公开大号" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">@handle</label>
+            <input id="amHandle" type="text" oninput="updateAccLivePreview()" placeholder="@k_8391x" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">所属平台</label>
+            <select id="amPlatform" onchange="updateAccLivePreview()" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2">
+              <option value="all">🌐 全平台通用</option>
+              <option value="kkt">💛 KakaoTalk</option>
+              <option value="x">𝕏 X (Twitter)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-slate-500 mb-1">账号简介 / 发帖内容与风格设定（X主页生成推文时将严格遵循）</label>
+          <textarea id="amBio" rows="2" oninput="updateAccLivePreview()" placeholder="如：主要发深夜音乐分享、健身打卡、偶尔吐槽工作，或你希望这个号发的具体内容类型..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 resize-none"></textarea>
+        </div>
+
+        <label class="flex items-center gap-2 pt-1 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 cursor-pointer">
+          <input id="amIso" type="checkbox" onchange="updateAccLivePreview()" class="accent-amber-500 w-4 h-4 shrink-0" />
+          <span class="text-[11px] leading-snug"><strong>🎭 开启身份隔离（防掉马）</strong>：记忆依然互通，但对方/外界不知道此账号背后的真实身份</span>
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('accountModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">取消</button>
+        <button onclick="saveAccountModal()" class="px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">保存账号</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD/EDIT MALE LEAD ==================== -->
+  <div id="charModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="charModalTitle" class="text-sm font-bold">添加自定义男主</h3>
+        <button onclick="closeModal('charModal')" class="text-slate-400">✕</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <input id="cmName" type="text" placeholder="男主姓名（必填）" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2" />
+        <input id="cmRole" type="text" placeholder="身份 / 职业（如：顶流偶像、外科医生、门阀继承人）" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2" />
+        <input id="cmTags" type="text" placeholder="性格标签（用逗号分隔，如：清冷, 毒舌, 克制）" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2" />
+        <textarea id="cmBio" rows="4" placeholder="详细人设、外貌气质、初始关系与背景补充..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 resize-none"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('charModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">取消</button>
+        <button onclick="saveCharModal()" class="px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">保存男主</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD WORLDBOOK ==================== -->
+  <div id="worldbookModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">🌍 添加世界书模块</h3>
+        <button onclick="closeModal('worldbookModal')" class="text-slate-400">✕</button>
+      </div>
+      <input id="wbTitle" type="text" placeholder="模块标题（如：K-Pop 演艺圈生态）" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+      <textarea id="wbContent" rows="6" placeholder="粘贴世界观设定内容..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs resize-y"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('worldbookModal')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">取消</button>
+        <button onclick="saveWorldbookModal()" class="px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">保存模块</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EDIT SCENE ==================== -->
+  <div id="sceneModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-2xl">
+      <h3 class="text-sm font-bold">📍 编辑线下场景</h3>
+      <input id="scTime" type="text" placeholder="时间（如：深夜十一点）" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+      <input id="scLoc" type="text" placeholder="地点（如：汉江边停车场的保姆车内）" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+      <input id="scWeather" type="text" placeholder="天气/氛围（如：小雨，车窗起雾）" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs" />
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeModal('sceneModal')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs">取消</button>
+        <button onclick="saveSceneModal()" class="px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: INLINE MESSAGE EDIT ==================== -->
+  <div id="editMsgModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
+      <h3 class="text-sm font-bold">✏️ 编辑消息内容</h3>
+      <textarea id="editMsgText" rows="6" class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3 text-sm leading-relaxed"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('editMsgModal')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs">取消</button>
+        <button onclick="saveEditMsg()" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">保存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" onchange="handleImportJson(event)" />
+
+  <script>
+    // =========================================================================
+    // 1. STATE & STORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'universal_romance_sim_v9_antidox';
+    const apiKey = '';
+    let isBusy = false;
+    let editingCharId = null;
+    let editingAccCtx = { owner: 'player', charId: null, accId: null };
+    let editingMsgIdx = -1;
+    let customConfirmResolver = null;
+    let openCommentPostIds = new Set();
+
+    const ONLINE_BUBBLES_CONFIG = {
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          bubbles: {
+            type: 'ARRAY',
+            items: { type: 'STRING' }
+          }
+        },
+        required: ['bubbles']
+      }
+    };
+
+    function uid(prefix) {
+      return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function esc(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function generateMaskedAlias() {
+      const names = ['.', 'm.', 'k.', 's.', '00', 'n_', 'x.', '...'];
+      const prefixes = ['k', 'm', 's', 'n', 'v', 'r', 'j', 'x'];
+      const avatars = ['🌑', '☁️', '🫧', '🖤', '🌧️', '🎧', '☕', '🌙'];
+      const num = Math.floor(1000 + Math.random() * 8999);
+      const tail = prefixes[Math.floor(Math.random() * prefixes.length)];
+      const head = prefixes[Math.floor(Math.random() * prefixes.length)];
+      return {
+        avatar: avatars[Math.floor(Math.random() * avatars.length)],
+        name: names[Math.floor(Math.random() * names.length)],
+        handle: '@' + head + '_' + num + tail,
+        bio: 'nothing here'
+      };
+    }
+
+    function createDefaultPlayerAccounts() {
+      const m = generateMaskedAlias();
+      return [
+        { id: 'p_main', avatar: '✨', name: '公开大号', handle: '@my_main', platform: 'all', type: 'public', bio: '日常公开社交身份', identityIsolated: false },
+        { id: 'p_alt', avatar: m.avatar, name: m.name, handle: m.handle, platform: 'x', type: 'anonymous', bio: '深夜碎碎念，不暴露真实身份', identityIsolated: true }
+      ];
+    }
+
+    function createDefaultCharAccounts(name) {
+      const safeLatin = (name || 'user').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'official';
+      const masked = generateMaskedAlias();
+      return [
+        { id: uid('ca'), avatar: '🌟', name: name, handle: '@' + safeLatin + '_official', platform: 'all', type: 'public', bio: '公开营业与对外联络账号', identityIsolated: false },
+        { id: uid('ca'), avatar: '💬', name: name + ' · 私人号', handle: '@' + safeLatin + '_priv', platform: 'kkt', type: 'private', bio: '仅熟人与亲近者可见的私人号', identityIsolated: false },
+        { id: uid('ca'), avatar: masked.avatar, name: masked.name, handle: masked.handle, platform: 'x', type: 'anonymous', bio: masked.bio, identityIsolated: true }
+      ];
+    }
+
+    function createBlankState() {
+      return {
+        darkMode: true,
+        screen: 'wizard',
+        wizardStep: 1,
+        hasLaunched: false,
+        systemPrompt: '',
+        worldbook: [],
+        apiConfig: { engine: 'gemini', geminiKey: '', geminiModel: '', baseUrl: '', apiKey: '', model: '' },
+        playerPersona: { dynamicBlank: false, name: '', identity: '', appearance: '', traits: '' },
+        playerAccounts: createDefaultPlayerAccounts(),
+        roster: [],
+        firstCharId: null,
+        activeCharId: null,
+        activeView: 'offline',
+        globalMemorySync: true,
+        dmRules: [],
+        activeAccSelections: {},
+        xFeedFilterAccId: 'all',
+        xFeedPlayerAccId: 'p_main',
+        scenes: {},
+        threads: {},
+        xPosts: {}
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createBlankState();
+        const parsed = JSON.parse(raw);
+        const def = createBlankState();
+        const merged = Object.assign(def, parsed);
+        merged.apiConfig = Object.assign(def.apiConfig, parsed.apiConfig || {});
+        merged.playerPersona = Object.assign(def.playerPersona, parsed.playerPersona || {});
+        if (!Array.isArray(merged.playerAccounts) || !merged.playerAccounts.length) {
+          merged.playerAccounts = createDefaultPlayerAccounts();
+        }
+        if (!Array.isArray(merged.dmRules)) merged.dmRules = [];
+        if (!Array.isArray(merged.worldbook)) merged.worldbook = [];
+        if (!Array.isArray(merged.roster)) merged.roster = [];
+        return merged;
+      } catch (e) {
+        return createBlankState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('本地缓存已满，建议导出 .json 备份', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 2. UI HELPERS (TOAST, LOADING, MODALS, CONFIRM, THEME)
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const palette = type === 'success'
+        ? 'bg-emerald-600 text-white'
+        : type === 'error'
+          ? 'bg-rose-600 text-white'
+          : 'bg-slate-800 text-white border border-slate-700';
+      el.className = 'fade-in pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl ' + palette;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function showLoading(title, sub) {
+      document.getElementById('loadingTitle').textContent = title || '正在处理...';
+      document.getElementById('loadingSub').textContent = sub || '请稍候';
+      const ov = document.getElementById('loadingOverlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+    }
+
+    function hideLoading() {
+      const ov = document.getElementById('loadingOverlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function customConfirm(title, message) {
+      return new Promise(resolve => {
+        customConfirmResolver = resolve;
+        document.getElementById('confirmTitle').textContent = title || '请确认';
+        document.getElementById('confirmMessage').textContent = message || '';
+        openModal('confirmModal');
+      });
+    }
+
+    function resolveCustomConfirm(val) {
+      closeModal('confirmModal');
+      if (customConfirmResolver) {
+        const fn = customConfirmResolver;
+        customConfirmResolver = null;
+        fn(val);
+      }
+    }
+
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', !!state.darkMode);
+    }
+
+    function toggleTheme() {
+      state.darkMode = !state.darkMode;
+      applyTheme();
+      saveState();
+    }
+
+    function toggleSidebar(show) {
+      const sb = document.getElementById('leftSidebar');
+      const bd = document.getElementById('sidebarBackdrop');
+      if (show) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    function accTypeLabel(t) {
+      if (t === 'anonymous') return '匿名小号 🔒';
+      if (t === 'private') return '私人号';
+      return '公开大号';
+    }
+
+    function platformBadge(p) {
+      if (p === 'kkt') return '💛 KKT';
+      if (p === 'x') return '𝕏 X';
+      return '🌐 全平台';
+    }
+
+    // =========================================================================
+    // 3. AI API ENGINE (GEMINI + OPENAI COMPATIBLE + EXPONENTIAL BACKOFF)
+    // =========================================================================
+    async function fetchWithBackoff(url, options, maxRetries = 4) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const res = await fetch(url, options);
+        if (res.ok) return res;
+        if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+          continue;
+        }
+        const errText = await res.text().catch(() => '');
+        throw new Error('HTTP ' + res.status + ' ' + errText.slice(0, 180));
+      }
+    }
+
+    async function callAI(systemPrompt, messages, generationConfigExtra) {
+      const cfg = state.apiConfig || { engine: 'gemini' };
+      if (cfg.engine === 'openai') {
+        const base = (cfg.baseUrl || '').replace(/\/+$/, '');
+        if (!base || !cfg.apiKey || !cfg.model) {
+          throw new Error('请先在配置中心填写完整的 OpenAI Base URL、API Key 和 Model');
+        }
+        const payload = {
+          model: cfg.model,
+          messages: [{ role: 'system', content: systemPrompt }].concat(
+            messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') }))
+          ),
+          temperature: 0.85
+        };
+        if (generationConfigExtra && generationConfigExtra.responseMimeType === 'application/json') {
+          payload.response_format = { type: 'json_object' };
+        }
+        const res = await fetchWithBackoff(base + '/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + cfg.apiKey
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content;
+        if (!text) throw new Error('接口未返回有效文本');
+        return text;
+      }
+
+      // Gemini API
+      const effectiveKey = (cfg.geminiKey && cfg.geminiKey.trim()) ? cfg.geminiKey.trim() : apiKey;
+      const effectiveModel = (cfg.geminiModel && cfg.geminiModel.trim()) ? cfg.geminiModel.trim() : 'gemini-3-flash-preview';
+      const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(effectiveModel) + ':generateContent?key=' + effectiveKey;
+      const contents = messages.map(m => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: String(m.content || '') }]
+      }));
+      const payload = {
+        contents: contents.length ? contents : [{ role: 'user', parts: [{ text: '开始' }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: Object.assign({ temperature: 0.9 }, generationConfigExtra || {})
+      };
+      const res = await fetchWithBackoff(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        const blockReason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason || '内容为空';
+        throw new Error('模型未返回有效文本 (' + blockReason + ')');
+      }
+      return text;
+    }
+
+    // =========================================================================
+    // 4. ONLINE BUBBLE SANITIZER & OFFLINE OPTION EXTRACTOR
+    // =========================================================================
+    function sanitizeOnlineBubbles(rawText) {
+      let items = [];
+      const trimmed = String(rawText || '').trim();
+      try {
+        const jsonMatch = trimmed.match(/\{[\s\S]*\}/);
+        const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : trimmed);
+        if (parsed && Array.isArray(parsed.bubbles)) {
+          items = parsed.bubbles;
+        } else if (Array.isArray(parsed)) {
+          items = parsed;
+        }
+      } catch (e) {
+        items = trimmed.split(/\|\|\|?|\n+/);
+      }
+
+      const cleaned = [];
+      for (let line of items) {
+        if (typeof line !== 'string') continue;
+        let s = line.trim();
+        if (!s) continue;
+        // Strip leading @handle: or name: prefix
+        s = s.replace(/^@[a-zA-Z0-9_.-]+\s*[:：]\s*/, '');
+        // Drop dividers, [未读], [已读], **narration/hints**, A/B/C/D options
+        if (/^[-—=_*]{2,}$/.test(s)) continue;
+        if (/^[\[【(（]?(未读|已读|系统提示|提示|旁白|注|说明)[\]】)）]?[:：]?/.test(s)) continue;
+        if (/^\*\*.*?(提示|收到|私信|未读|已读|系统|注|旁白).*?\*\*$/.test(s)) continue;
+        if (/^\*\*[^*]{4,}\*\*$/.test(s) && /(收到|提示|账号|小号|大号|未读|已读|场景|时间)/.test(s)) continue;
+        if (/^[A-Da-d][\.\、\)\）]\s+/.test(s)) continue;
+        if (/^(选项|请选择|你可以选择)[:：]?/.test(s)) continue;
+        if (/^（[^）]{6,}）$/.test(s) && /(系统|提示|收到|此时|与此同时)/.test(s)) continue;
+        cleaned.push(s);
+      }
+      return cleaned.length ? cleaned : ['……'];
+    }
+
+    function extractOfflineOptions(text) {
+      const lines = String(text || '').split('\n');
+      const optStartRe = /^([A-Da-d])[\.\、\)\）]\s*(.+)$/;
+      const options = [];
+      let cutIdx = lines.length;
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const t = lines[i].trim();
+        if (!t) continue;
+        const m = t.match(optStartRe);
+        if (m) {
+          options.unshift({ key: m[1].toUpperCase(), text: m[2].trim() });
+          cutIdx = i;
+        } else if (options.length > 0 && (/^[-—=_]{3,}$/.test(t) || /^(请选择|行动选项|你的选择|选项)[:：]?$/.test(t))) {
+          cutIdx = i;
+        } else {
+          break;
+        }
+      }
+      if (options.length >= 2) {
+        const body = lines.slice(0, cutIdx).join('\n').trim();
+        return { body: body || text, options };
+      }
+      return { body: text, options: [] };
+    }
+
+    // =========================================================================
+    // 5. PROMPT & CROSS-PLATFORM MEMORY ENGINE
+    // =========================================================================
+    function getActiveChar() {
+      const enabled = state.roster.filter(c => c.enabled !== false);
+      let c = enabled.find(x => x.id === state.activeCharId) || enabled[0] || state.roster[0];
+      if (c) state.activeCharId = c.id;
+      return c || null;
+    }
+
+    function getEligibleAccounts(list, platform) {
+      const filtered = (list || []).filter(a => a.platform === 'all' || a.platform === platform);
+      return filtered.length ? filtered : (list || []);
+    }
+
+    function getCurrentAccPair(c, view) {
+      const plat = view === 'kkt' ? 'kkt' : 'x';
+      const pList = getEligibleAccounts(state.playerAccounts, plat);
+      const cList = getEligibleAccounts(c ? c.accounts : [], plat);
+      const selKey = (c ? c.id : 'none') + '::' + view;
+      const saved = state.activeAccSelections[selKey] || {};
+      const pAcc = pList.find(a => a.id === saved.playerAccId) || pList[0];
+      const cAcc = cList.find(a => a.id === saved.charAccId) || cList[0];
+      state.activeAccSelections[selKey] = {
+        playerAccId: pAcc ? pAcc.id : null,
+        charAccId: cAcc ? cAcc.id : null
+      };
+      return { pAcc, cAcc, pList, cList };
+    }
+
+    function getCurrentThreadKey(viewOverride) {
+      const c = getActiveChar();
+      if (!c) return 'offline::none';
+      const v = viewOverride || state.activeView;
+      if (v === 'offline') return 'offline::' + c.id;
+      const { pAcc, cAcc } = getCurrentAccPair(c, v);
+      return v + '::' + c.id + '::' + (pAcc ? pAcc.id : 'p') + '::' + (cAcc ? cAcc.id : 'c');
+    }
+
+    function getActiveDmPromptBlock() {
+      const active = (state.dmRules || []).filter(r => r.enabled && r.text && r.text.trim());
+      if (!active.length) return '';
+      return '【🎬 DM 场外导演最高优先级实时设定（立即覆盖旧设定与历史惯性，必须严格执行）】\n' +
+        active.map((r, i) => (i + 1) + '. ' + r.text.trim()).join('\n');
+    }
+
+    function getEnabledWorldbookBlock() {
+      const enabledWb = (state.worldbook || []).filter(w => w.enabled && w.content && w.content.trim());
+      if (!enabledWb.length) return '';
+      return '【挂载世界书（所有视图必须严格遵循）】\n' + enabledWb.map(w => '### ' + w.title + '\n' + w.content).join('\n\n');
+    }
+
+    function buildCrossPlatformMemoryLines(c, view, currentThreadKey) {
+      if (!c || !state.globalMemorySync) return [];
+      const memLines = [];
+      if (view !== 'offline') {
+        const off = (state.threads['offline::' + c.id] || []).slice(-12);
+        if (off.length) {
+          memLines.push(
+            '▶ [线下日常 · 现实面对面（已关联身份，必须记得）]\n' +
+            off.map(m => (m.role === 'user' ? '玩家(现实)' : c.name) + (m.time ? '[' + m.time + ']' : '') + '：' + m.content.replace(/\s+/g, ' ').slice(0, 280)).join('\n')
+          );
+        }
+      }
+      Object.keys(state.threads).forEach(k => {
+        if (k === currentThreadKey) return;
+        if (!k.startsWith('kkt::' + c.id + '::') && !k.startsWith('x_dm::' + c.id + '::')) return;
+        const seg = k.split('::');
+        const pa = state.playerAccounts.find(a => a.id === seg[2]);
+        const ca = (c.accounts || []).find(a => a.id === seg[3]);
+        if (!pa || !ca) return;
+        const hist = (state.threads[k] || []).slice(-12);
+        if (!hist.length) return;
+        const plat = seg[0] === 'kkt' ? 'KakaoTalk' : 'X私信';
+        const pIsoTxt = pa.identityIsolated ? '玩家匿名隔离小号🔒-严禁认作现实玩家' : '玩家已关联身份-可直接提及';
+        const cIsoTxt = ca.identityIsolated ? '男主匿名马甲小号🔒-对外隐藏真名' : '男主已关联身份';
+        memLines.push(
+          '▶ [' + plat + ' | ' + pa.name + '(' + pa.handle + ', ' + pIsoTxt + ') ↔ ' + ca.name + '(' + ca.handle + ', ' + cIsoTxt + ')]\n' +
+          hist.map(m => (m.role === 'user' ? pa.name : ca.name) + (m.time ? '[' + m.time + ']' : '') + '：' + m.content.replace(/\|\|\|?|\n+/g, ' / ').slice(0, 260)).join('\n')
+        );
+      });
+      if (view !== 'x_feed') {
+        const posts = (state.xPosts[c.id] || []).slice(0, 6);
+        if (posts.length) {
+          memLines.push(
+            '▶ [X主页近期推文与评论]\n' +
+            posts.map(p => '- ' + p.authorName + '(' + p.authorHandle + (p.isLocked ? ' | 匿名隔离🔒' : '') + ')：' + p.content.slice(0, 120) +
+              ((p.replies && p.replies.length) ? ' [评论：' + p.replies.slice(-2).map(r => r.authorName + ':' + r.content.slice(0, 50)).join(' / ') + ']' : '')
+            ).join('\n')
+          );
+        }
+      }
+      return memLines;
+    }
+
+    function getImmediateMemoryContext(c, view, currentThreadKey) {
+      const memLines = buildCrossPlatformMemoryLines(c, view, currentThreadKey);
+      if (!memLines.length) return '';
+      return (
+        '【🧠 系统实时记忆同步（高优先级，就在刚才发生在其他平台的真实经历，你必须完全记得并自然衔接；但严格遵守匿名小号🔒身份隔离不掉马）】\n' +
+        memLines.join('\n\n')
+      );
+    }
+
+    function buildChatSystemPrompt(c, viewOverride, oneShotDm) {
+      const view = viewOverride || state.activeView;
+      const parts = [];
+
+      if (state.systemPrompt.trim()) {
+        parts.push('【用户核心模拟器指令】\n' + state.systemPrompt.trim());
+      }
+
+      const wbBlock = getEnabledWorldbookBlock();
+      if (wbBlock) parts.push(wbBlock);
+
+      const pp = state.playerPersona;
+      if (pp.dynamicBlank) {
+        parts.push('【玩家人设】动态镜像留白模式：不预设性格标签，仅根据玩家当下言行做出真实反应。玩家称呼：' + (pp.name || '你') + (pp.identity ? '，身份：' + pp.identity : '') + '。');
+      } else {
+        const pDesc = [
+          pp.name ? '称呼：' + pp.name : '称呼：你',
+          pp.identity ? '身份/职业：' + pp.identity : '',
+          pp.appearance ? '外貌气质：' + pp.appearance : '',
+          pp.traits ? '性格与补充：' + pp.traits : ''
+        ].filter(Boolean).join('；');
+        parts.push('【玩家人设】' + pDesc);
+      }
+
+      if (c) {
+        parts.push(
+          '【当前互动角色】姓名：' + c.name +
+          (c.role ? '；身份：' + c.role : '') +
+          (c.tags && c.tags.length ? '；标签：' + c.tags.join('、') : '') +
+          (c.bio ? '\n详细设定：' + c.bio : '')
+        );
+      }
+
+      if (view === 'offline') {
+        const sc = (state.scenes && state.scenes[c.id]) || { time: '傍晚', loc: '初始场景', weather: '微风' };
+        parts.push(
+          '【当前模式：📖 线下日常面对面】\n' +
+          '当前场景：时间[' + sc.time + '] · 地点[' + sc.loc + '] · 天气/氛围[' + sc.weather + ']。\n' +
+          '输出格式：使用沉浸式纯中文文学正文描写，可包含剧情推进与末尾行动选项（A/B/C/D）。如角色说韩语/外语，括号内翻译必须为简体中文，严禁英文翻译。'
+        );
+      } else {
+        const { pAcc, cAcc } = getCurrentAccPair(c, view);
+        const platName = view === 'kkt' ? 'KakaoTalk 私聊' : 'X (Twitter) 私信 DM';
+        let isoRule = '';
+        if (pAcc && pAcc.identityIsolated) {
+          isoRule += '\n- 【玩家匿名小号身份隔离🔒】对方此刻使用的是匿名小号「' + pAcc.name + ' (' + pAcc.handle + ')」。你绝对不知道这个小号背后是现实中的玩家，严禁把对方认作现实玩家、严禁串号或叫现实亲密称呼！';
+        }
+        if (cAcc && cAcc.identityIsolated) {
+          isoRule += '\n- 【男主匿名小号防掉马🔒】你此刻使用的是匿名小号「' + cAcc.name + ' (' + cAcc.handle + ')」。你的记忆是完整的，但你对外隐藏真实身份，严禁暴露真实姓名或现实可定位信息！';
+        }
+        parts.push(
+          '【当前模式：' + platName + '（最高优先级格式覆写）】\n' +
+          '你当前使用账号：' + (cAcc ? cAcc.name + ' (' + cAcc.handle + ')，简介/风格：' + (cAcc.bio || '无') : c.name) + '\n' +
+          '对方当前使用账号：' + (pAcc ? pAcc.name + ' (' + pAcc.handle + ')' : '对方') + isoRule + '\n' +
+          '【线上聊天铁律（覆盖剧本中所有线下排版、旁白与选项指令）】：\n' +
+          '1. 你必须严格输出 JSON 对象：{"bubbles": ["短消息1", "短消息2"]}（1~4条真实手机短消息）。\n' +
+          '2. 绝对禁止任何旁白、环境描写、动作括号、系统提示（如 **提示：**）、分隔线（---）、文本 [未读]/[已读]、@handle: 前缀，以及任何 A/B/C/D 选项！选项只在线下日常出现。\n' +
+          '3. 【语言铁律】全程使用简体中文；如果角色说韩语，括号内翻译必须 100% 为简体中文，绝对禁止翻译成英文！'
+        );
+      }
+
+      const memCtx = getImmediateMemoryContext(c, view, getCurrentThreadKey(view));
+      if (memCtx) parts.push(memCtx);
+
+      const dmBlock = getActiveDmPromptBlock();
+      if (dmBlock) parts.push(dmBlock);
+
+      if (oneShotDm && oneShotDm.trim()) {
+        parts.push('【⚡ 本轮单次即时 DM 导演指令（最高优先级，立即执行）】\n' + oneShotDm.trim());
+      }
+
+      return parts.join('\n\n');
+    }
+
+    // =========================================================================
+    // 6. WIZARD FLOW (3-STEP BLANK START)
+    // =========================================================================
+    function updateWizPromptCount() {
+      const txt = document.getElementById('wizSystemPrompt').value || '';
+      document.getElementById('wizPromptCount').textContent = txt.length + ' 字';
+    }
+
+    function onWizEngineChange(eng) {
+      document.getElementById('wizGeminiFields').classList.toggle('hidden', eng !== 'gemini');
+      document.getElementById('wizOpenaiFields').classList.toggle('hidden', eng !== 'openai');
+    }
+
+    function togglePlayerDynamicBlank(checked) {
+      state.playerPersona.dynamicBlank = !!checked;
+      document.getElementById('wizPlayerExtraWrap').classList.toggle('opacity-40', !!checked);
+      document.getElementById('wizPlayerExtraWrap').classList.toggle('pointer-events-none', !!checked);
+    }
+
+    function syncWizardInputsToState() {
+      state.systemPrompt = document.getElementById('wizSystemPrompt').value;
+      const engEl = document.querySelector('input[name="wizEngine"]:checked');
+      state.apiConfig.engine = engEl ? engEl.value : 'gemini';
+      state.apiConfig.geminiKey = document.getElementById('wizGeminiKey').value.trim();
+      state.apiConfig.geminiModel = document.getElementById('wizGeminiModel').value.trim();
+      state.apiConfig.baseUrl = document.getElementById('wizApiBase').value.trim();
+      state.apiConfig.apiKey = document.getElementById('wizApiKey').value.trim();
+      state.apiConfig.model = document.getElementById('wizApiModel').value.trim();
+
+      state.playerPersona.dynamicBlank = document.getElementById('wizDynamicBlank').checked;
+      state.playerPersona.name = document.getElementById('wizPlayerName').value.trim();
+      state.playerPersona.identity = document.getElementById('wizPlayerIdentity').value.trim();
+      state.playerPersona.appearance = document.getElementById('wizPlayerAppearance').value.trim();
+      state.playerPersona.traits = document.getElementById('wizPlayerTraits').value.trim();
+    }
+
+    function saveWizardDraft(toast) {
+      syncWizardInputsToState();
+      saveState();
+      if (toast) showToast('✅ 草稿已保存（核心指令 ' + state.systemPrompt.length + ' 字）', 'success');
+    }
+
+    function setWizardStep(step) {
+      state.wizardStep = step;
+      document.getElementById('wizardStep1').classList.toggle('hidden', step !== 1);
+      document.getElementById('wizardStep2').classList.toggle('hidden', step !== 2);
+      document.getElementById('wizFooter1').classList.toggle('hidden', step !== 1);
+      document.getElementById('wizFooter2').classList.toggle('hidden', step !== 2);
+
+      const s1 = document.getElementById('stepInd1');
+      const s2 = document.getElementById('stepInd2');
+      if (step === 1) {
+        s1.className = 'flex items-center gap-1.5 text-amber-600 dark:text-amber-400';
+        s2.className = 'flex items-center gap-1.5 text-slate-400 dark:text-slate-500';
+      } else {
+        s1.className = 'flex items-center gap-1.5 text-emerald-500';
+        s2.className = 'flex items-center gap-1.5 text-amber-600 dark:text-amber-400';
+        renderWizardStep2();
+      }
+      saveState();
+    }
+
+    async function goToWizardStep2(parseChars) {
+      saveWizardDraft(false);
+      if (!parseChars || !state.systemPrompt.trim()) {
+        setWizardStep(2);
+        return;
+      }
+      showLoading('正在解析指令中的男主档案...', '提取姓名、职业、性格与多账号设定');
+      try {
+        const parseSys =
+          '你是角色设定提取器。请从用户提供的模拟器指令中提取所有可攻略男主/核心角色。如果指令中没有明确名字，请根据指令风格构思 1~2 位高度契合的原创男主。严格返回 JSON：{"characters":[{"name":"姓名","role":"身份/职业","tags":["标签1","标签2"],"bio":"详细人设与关系简介"}]}';
+        const res = await callAI(parseSys, [{ role: 'user', content: state.systemPrompt.slice(0, 12000) }], { responseMimeType: 'application/json' });
+        const match = res.match(/\{[\s\S]*\}/);
+        const parsed = JSON.parse(match ? match[0] : res);
+        if (parsed && Array.isArray(parsed.characters) && parsed.characters.length) {
+          parsed.characters.forEach(item => {
+            if (!item.name) return;
+            const exists = state.roster.some(r => r.name === item.name);
+            if (!exists) {
+              const id = uid('char');
+              state.roster.push({
+                id,
+                enabled: true,
+                name: item.name,
+                role: item.role || '',
+                tags: Array.isArray(item.tags) ? item.tags : [],
+                bio: item.bio || '',
+                accounts: createDefaultCharAccounts(item.name)
+              });
+              if (!state.firstCharId) state.firstCharId = id;
+            }
+          });
+          showToast('✨ 已解析 ' + parsed.characters.length + ' 位男主档案', 'success');
+        }
+      } catch (err) {
+        showToast('自动解析未完成，可手动添加男主：' + err.message, 'error');
+      } finally {
+        hideLoading();
+        setWizardStep(2);
+      }
+    }
+
+    function renderAccountCardHtml(acc, owner, charId, compact) {
+      const isoBadge = acc.identityIsolated
+        ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold">🎭 身份隔离🔒</span>'
+        : '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold">🔗 已关联身份</span>';
+      const clickAttr = compact
+        ? (owner === 'char'
+            ? 'onclick="quickSwitchCharAcc(\'' + acc.id + '\')"'
+            : 'onclick="quickSwitchPlayerAcc(\'' + acc.id + '\')"')
+        : '';
+      return (
+        '<div ' + clickAttr + ' class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 ' + (compact ? 'cursor-pointer hover:border-amber-500/60 transition-colors' : '') + '">' +
+          '<div class="flex items-start justify-between gap-2">' +
+            '<div class="flex items-center gap-2 min-w-0">' +
+              '<div class="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-sm shrink-0">' + esc(acc.avatar || '👤') + '</div>' +
+              '<div class="min-w-0">' +
+                '<div class="flex items-center gap-1.5 flex-wrap">' +
+                  '<span class="text-xs font-bold truncate">' + esc(acc.name) + '</span>' +
+                  '<span class="text-[10px] text-slate-400 font-mono truncate">' + esc(acc.handle) + '</span>' +
+                '</div>' +
+                '<div class="flex items-center gap-1.5 mt-0.5 flex-wrap">' +
+                  '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">' + platformBadge(acc.platform) + '</span>' +
+                  isoBadge +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">' +
+              '<button onclick="openAccountModal(\'' + owner + '\', ' + (charId ? '\'' + charId + '\'' : 'null') + ', \'' + acc.id + '\')" class="px-1.5 py-1 rounded-lg text-[11px] hover:bg-slate-200 dark:hover:bg-slate-800" title="编辑">✏️</button>' +
+              '<button onclick="deleteAccount(\'' + owner + '\', ' + (charId ? '\'' + charId + '\'' : 'null') + ', \'' + acc.id + '\')" class="px-1.5 py-1 rounded-lg text-[11px] hover:bg-rose-500/15 hover:text-rose-500" title="删除">🗑️</button>' +
+            '</div>' +
+          '</div>' +
+          (acc.bio ? '<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2">' + esc(acc.bio) + '</p>' : '') +
+        '</div>'
+      );
+    }
+
+    function renderWizardStep1() {
+      document.getElementById('wizSystemPrompt').value = state.systemPrompt || '';
+      updateWizPromptCount();
+      const eng = (state.apiConfig && state.apiConfig.engine) || 'gemini';
+      document.querySelectorAll('input[name="wizEngine"]').forEach(r => { r.checked = (r.value === eng); });
+      onWizEngineChange(eng);
+      document.getElementById('wizGeminiKey').value = state.apiConfig.geminiKey || '';
+      document.getElementById('wizGeminiModel').value = state.apiConfig.geminiModel || '';
+      document.getElementById('wizApiBase').value = state.apiConfig.baseUrl || '';
+      document.getElementById('wizApiKey').value = state.apiConfig.apiKey || '';
+      document.getElementById('wizApiModel').value = state.apiConfig.model || '';
+      document.getElementById('btnWizardResume').classList.toggle('hidden', !state.hasLaunched || !state.roster.length);
+      renderWorldbookLists();
+    }
+
+    function renderWizardStep2() {
+      const pp = state.playerPersona;
+      document.getElementById('wizDynamicBlank').checked = !!pp.dynamicBlank;
+      togglePlayerDynamicBlank(!!pp.dynamicBlank);
+      document.getElementById('wizPlayerName').value = pp.name || '';
+      document.getElementById('wizPlayerIdentity').value = pp.identity || '';
+      document.getElementById('wizPlayerAppearance').value = pp.appearance || '';
+      document.getElementById('wizPlayerTraits').value = pp.traits || '';
+
+      document.getElementById('wizPlayerAccountsList').innerHTML = state.playerAccounts
+        .map(a => renderAccountCardHtml(a, 'player', null, false)).join('');
+
+      const rList = document.getElementById('wizRosterList');
+      if (!state.roster.length) {
+        rList.innerHTML = '<div class="text-center py-10 text-xs text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">暂无男主档案，请点击右上角「＋ 添加自定义男主」</div>';
+        return;
+      }
+      if (!state.firstCharId || !state.roster.some(c => c.id === state.firstCharId)) {
+        state.firstCharId = state.roster[0].id;
+      }
+      rList.innerHTML = state.roster.map(c => {
+        const isFirst = state.firstCharId === c.id;
+        return (
+          '<div class="p-4 rounded-2xl border ' + (isFirst ? 'border-amber-500/60 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50') + ' space-y-3">' +
+            '<div class="flex items-start justify-between gap-2">' +
+              '<div class="flex items-start gap-2.5 min-w-0">' +
+                '<input type="checkbox" ' + (c.enabled !== false ? 'checked' : '') + ' onchange="toggleCharEnabled(\'' + c.id + '\', this.checked)" class="mt-1 accent-amber-500 w-4 h-4" />' +
+                '<div class="min-w-0">' +
+                  '<div class="flex items-center gap-2 flex-wrap">' +
+                    '<span class="text-sm font-bold">' + esc(c.name) + '</span>' +
+                    (c.role ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">' + esc(c.role) + '</span>' : '') +
+                  '</div>' +
+                  (c.tags && c.tags.length ? '<div class="flex flex-wrap gap-1 mt-1">' + c.tags.map(t => '<span class="text-[10px] px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">' + esc(t) + '</span>').join('') + '</div>' : '') +
+                  (c.bio ? '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">' + esc(c.bio) + '</p>' : '') +
+                '</div>' +
+              '</div>' +
+              '<div class="flex items-center gap-1.5 shrink-0">' +
+                '<label class="flex items-center gap-1 text-[11px] cursor-pointer px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">' +
+                  '<input type="radio" name="wizFirstChar" ' + (isFirst ? 'checked' : '') + ' onchange="setFirstChar(\'' + c.id + '\')" class="accent-amber-500" />' +
+                  '<span>首发</span>' +
+                '</label>' +
+                '<button onclick="openCharModal(\'' + c.id + '\')" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-xs">✏️</button>' +
+                '<button onclick="deleteChar(\'' + c.id + '\')" class="p-1.5 rounded-lg hover:bg-rose-500/15 hover:text-rose-500 text-xs">🗑️</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-2">' +
+              '<div class="flex items-center justify-between">' +
+                '<span class="text-[11px] font-bold text-slate-500">社交账号预览（' + (c.accounts || []).length + '个）</span>' +
+                '<button onclick="openAccountModal(\'char\', \'' + c.id + '\')" class="text-[11px] text-amber-600 dark:text-amber-400 font-bold hover:underline">＋ 添加账号</button>' +
+              '</div>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+                (c.accounts || []).map(a => renderAccountCardHtml(a, 'char', c.id, false)).join('') +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    async function launchSimulator() {
+      saveWizardDraft(false);
+      const enabled = state.roster.filter(c => c.enabled !== false);
+      if (!enabled.length) {
+        showToast('请至少添加并勾选一位男主', 'error');
+        return;
+      }
+      state.activeCharId = (enabled.find(c => c.id === state.firstCharId) || enabled[0]).id;
+      state.hasLaunched = true;
+      state.screen = 'workspace';
+      state.activeView = 'offline';
+      saveState();
+      showWorkspace();
+
+      const c = getActiveChar();
+      const offKey = 'offline::' + c.id;
+      if (!state.threads[offKey] || !state.threads[offKey].length) {
+        await generateOpeningForChar(c);
+      }
+    }
+
+    function enterWorkspaceDirectly() {
+      state.screen = 'workspace';
+      saveState();
+      showWorkspace();
+    }
+
+    async function resetToNewBlankSim() {
+      const ok = await customConfirm('新建空白模拟器', '将清空当前所有本地缓存记录并回到纯空白第一步（建议先导出 JSON 备份）。确定继续吗？');
+      if (!ok) return;
+      state = createBlankState();
+      saveState();
+      showWizard();
+      showToast('已重置为纯空白启动台', 'success');
+    }
+
+    // =========================================================================
+    // 7. WORKSPACE RENDERING & NAVIGATION
+    // =========================================================================
+    function showWizard() {
+      document.getElementById('wizardView').classList.remove('hidden');
+      document.getElementById('workspaceView').classList.add('hidden');
+      renderWizardStep1();
+      setWizardStep(state.wizardStep || 1);
+    }
+
+    function showWorkspace() {
+      document.getElementById('wizardView').classList.add('hidden');
+      document.getElementById('workspaceView').classList.remove('hidden');
+      renderWorkspace();
+    }
+
+    function switchView(view) {
+      state.activeView = view;
+      saveState();
+      renderWorkspace();
+    }
+
+    function renderWorkspace() {
+      const c = getActiveChar();
+      if (!c) {
+        showWizard();
+        return;
+      }
+      const view = state.activeView || 'offline';
+
+      // Sidebar char list
+      const enabledChars = state.roster.filter(x => x.enabled !== false);
+      document.getElementById('wsCharList').innerHTML = enabledChars.map(x => {
+        const active = x.id === c.id;
+        return (
+          '<button onclick="selectActiveChar(\'' + x.id + '\')" class="w-full text-left px-3 py-2 rounded-xl border transition-all flex items-center justify-between gap-2 ' +
+          (active ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400 font-bold' : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700') + '">' +
+            '<div class="min-w-0">' +
+              '<div class="text-xs truncate">' + esc(x.name) + '</div>' +
+              (x.role ? '<div class="text-[10px] opacity-70 truncate">' + esc(x.role) + '</div>' : '') +
+            '</div>' +
+            (active ? '<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>' : '') +
+          '</button>'
+        );
+      }).join('');
+
+      // Sidebar Account Previews
+      document.getElementById('wsCharAccPreviewList').innerHTML = (c.accounts || [])
+        .map(a => renderAccountCardHtml(a, 'char', c.id, true)).join('');
+      document.getElementById('wsPlayerAccPreviewList').innerHTML = state.playerAccounts
+        .map(a => renderAccountCardHtml(a, 'player', null, true)).join('');
+
+      // Header & Tabs
+      document.getElementById('wsTitle').textContent = c.name;
+      const roleEl = document.getElementById('wsRoleBadge');
+      roleEl.textContent = c.role || '';
+      roleEl.classList.toggle('hidden', !c.role);
+
+      ['offline', 'kkt', 'x_feed', 'x_dm'].forEach(v => {
+        const btn = document.getElementById('tab-' + v);
+        if (v === view) {
+          btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm';
+        } else {
+          btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        }
+      });
+
+      // DM badge count
+      const dmCnt = (state.dmRules || []).filter(r => r.enabled).length;
+      document.getElementById('btnTopDm').textContent = dmCnt ? '🎬 DM (' + dmCnt + ')' : '🎬 DM';
+      document.getElementById('btnBarDm').textContent = dmCnt ? '🎬 DM 改设定 (' + dmCnt + ')' : '🎬 DM 改设定';
+
+      // Memory & Isolation Pill
+      const topPill = document.getElementById('topStatusPill');
+      const sbBadge = document.getElementById('sidebarMemBadge');
+      sbBadge.textContent = state.globalMemorySync ? '记忆互通中' : '记忆已暂停';
+      sbBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold ' + (state.globalMemorySync ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-slate-200 dark:bg-slate-800 text-slate-500');
+
+      const isOnlineChat = (view === 'kkt' || view === 'x_dm');
+      const isXFeed = (view === 'x_feed');
+
+      document.getElementById('offlineSubBar').classList.toggle('hidden', view !== 'offline');
+      document.getElementById('dualAccBar').classList.toggle('hidden', !isOnlineChat);
+      document.getElementById('chatScrollArea').classList.toggle('hidden', isXFeed);
+      document.getElementById('xFeedArea').classList.toggle('hidden', !isXFeed);
+      document.getElementById('chatInputFooter').classList.toggle('hidden', isXFeed);
+
+      if (view === 'offline') {
+        document.getElementById('wsSubtitle').textContent = '📖 线下日常 · 纯中文沉浸正文';
+        const sc = (state.scenes && state.scenes[c.id]) || { time: '傍晚', loc: '初始场景', weather: '微风' };
+        document.getElementById('sceneTimeDisp').textContent = sc.time;
+        document.getElementById('sceneLocDisp').textContent = sc.loc;
+        document.getElementById('sceneWeatherDisp').textContent = sc.weather;
+        topPill.textContent = state.globalMemorySync ? '🧠 全平台记忆互通' : '🧠 记忆同步关闭';
+        topPill.className = 'hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+        document.getElementById('chatScrollArea').className = 'flex-1 overflow-y-auto px-4 py-5 space-y-4 bg-slate-100 dark:bg-slate-950';
+        renderChatMessages(c);
+      } else if (isOnlineChat) {
+        const { pAcc, cAcc, pList, cList } = getCurrentAccPair(c, view);
+        document.getElementById('wsSubtitle').textContent = (view === 'kkt' ? '💛 KakaoTalk' : '📩 X 私信') + ' · ' + (cAcc ? cAcc.name : '') + ' ↔ ' + (pAcc ? pAcc.name : '');
+        const bar = document.getElementById('dualAccBar');
+        const selC = document.getElementById('selCharAcc');
+        const selP = document.getElementById('selPlayerAcc');
+        selC.innerHTML = cList.map(a => '<option value="' + a.id + '" ' + (cAcc && a.id === cAcc.id ? 'selected' : '') + '>' + esc(a.name) + ' (' + esc(a.handle) + ')' + (a.identityIsolated ? ' 🔒' : '') + '</option>').join('');
+        selP.innerHTML = pList.map(a => '<option value="' + a.id + '" ' + (pAcc && a.id === pAcc.id ? 'selected' : '') + '>' + esc(a.name) + ' (' + esc(a.handle) + ')' + (a.identityIsolated ? ' 🔒' : '') + '</option>').join('');
+
+        const anyIso = (pAcc && pAcc.identityIsolated) || (cAcc && cAcc.identityIsolated);
+        const isoTag = document.getElementById('dualAccIsoTag');
+        isoTag.textContent = anyIso ? '🎭 身份隔离防掉马中' : '🔗 身份已关联';
+        isoTag.className = 'cursor-pointer px-2.5 py-1 rounded-full text-[11px] font-bold ' + (anyIso ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300');
+        topPill.textContent = (state.globalMemorySync ? '🧠 记忆互通 · ' : '') + (anyIso ? '🎭 身份隔离' : '🔗 已关联');
+        topPill.className = 'hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ' + (anyIso ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400');
+
+        if (view === 'kkt') {
+          bar.className = 'shrink-0 px-4 py-2 border-b border-[#9DB2C4] bg-[#A5BCD0] text-slate-900 flex flex-wrap items-center justify-between gap-2 text-xs';
+          selC.className = 'rounded-lg px-2.5 py-1 text-xs font-semibold border border-slate-400/50 bg-white/90 text-slate-900';
+          selP.className = 'rounded-lg px-2.5 py-1 text-xs font-semibold border border-slate-400/50 bg-white/90 text-slate-900';
+          document.getElementById('chatScrollArea').className = 'flex-1 overflow-y-auto px-4 py-5 space-y-3 kkt-bg';
+        } else {
+          bar.className = 'shrink-0 px-4 py-2 border-b border-[#2F3336] bg-black text-white flex flex-wrap items-center justify-between gap-2 text-xs';
+          selC.className = 'rounded-lg px-2.5 py-1 text-xs font-semibold border border-[#2F3336] bg-[#16181C] text-white';
+          selP.className = 'rounded-lg px-2.5 py-1 text-xs font-semibold border border-[#2F3336] bg-[#16181C] text-white';
+          document.getElementById('chatScrollArea').className = 'flex-1 overflow-y-auto px-4 py-5 space-y-3 bg-black text-white';
+        }
+        renderChatMessages(c);
+      } else if (isXFeed) {
+        document.getElementById('wsSubtitle').textContent = '𝕏 X 主页动态 · 公开营业与锁推小号';
+        topPill.textContent = state.globalMemorySync ? '🧠 记忆互通 · 🎭 防掉马' : '🎭 匿名防掉马';
+        topPill.className = 'hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 bg-sky-500/15 text-sky-500';
+        renderXFeed(c);
+      }
+    }
+
+    function selectActiveChar(id) {
+      state.activeCharId = id;
+      saveState();
+      toggleSidebar(false);
+      renderWorkspace();
+    }
+
+    function quickSwitchCharAcc(accId) {
+      const c = getActiveChar();
+      if (!c) return;
+      const acc = (c.accounts || []).find(a => a.id === accId);
+      if (!acc) return;
+      if (state.activeView === 'x_feed') {
+        state.xFeedFilterAccId = acc.id;
+      } else {
+        if (state.activeView === 'offline') {
+          state.activeView = acc.platform === 'kkt' ? 'kkt' : 'x_dm';
+        }
+        const key = c.id + '::' + state.activeView;
+        if (!state.activeAccSelections[key]) state.activeAccSelections[key] = {};
+        state.activeAccSelections[key].charAccId = acc.id;
+      }
+      saveState();
+      toggleSidebar(false);
+      renderWorkspace();
+      showToast('已切换男主账号：' + acc.name, 'info');
+    }
+
+    function quickSwitchPlayerAcc(accId) {
+      const c = getActiveChar();
+      const acc = state.playerAccounts.find(a => a.id === accId);
+      if (!acc) return;
+      if (state.activeView === 'x_feed') {
+        state.xFeedPlayerAccId = acc.id;
+      } else if (c && (state.activeView === 'kkt' || state.activeView === 'x_dm')) {
+        const key = c.id + '::' + state.activeView;
+        if (!state.activeAccSelections[key]) state.activeAccSelections[key] = {};
+        state.activeAccSelections[key].playerAccId = acc.id;
+      }
+      saveState();
+      toggleSidebar(false);
+      renderWorkspace();
+      showToast('已切换我方账号：' + acc.name, 'info');
+    }
+
+    function onSelectCharAcc(accId) {
+      const c = getActiveChar();
+      if (!c) return;
+      const key = c.id + '::' + state.activeView;
+      if (!state.activeAccSelections[key]) state.activeAccSelections[key] = {};
+      state.activeAccSelections[key].charAccId = accId;
+      saveState();
+      renderWorkspace();
+    }
+
+    function onSelectPlayerAcc(accId) {
+      const c = getActiveChar();
+      if (!c) return;
+      const key = c.id + '::' + state.activeView;
+      if (!state.activeAccSelections[key]) state.activeAccSelections[key] = {};
+      state.activeAccSelections[key].playerAccId = accId;
+      saveState();
+      renderWorkspace();
+    }
+
+    // =========================================================================
+    // 8. CHAT RENDERING (OFFLINE / KKT / X DM)
+    // =========================================================================
+    function renderChatMessages(c) {
+      const key = getCurrentThreadKey();
+      const list = state.threads[key] || [];
+      const container = document.getElementById('chatMessagesList');
+      const view = state.activeView;
+
+      if (!list.length) {
+        container.innerHTML =
+          '<div class="text-center py-14 space-y-3">' +
+            '<div class="text-3xl">' + (view === 'offline' ? '📖' : view === 'kkt' ? '💛' : '📩') + '</div>' +
+            '<div class="text-xs opacity-60">' + (view === 'offline' ? '线下故事尚未开始，发送消息或点击左侧「🎲 重随开场」' : '当前频道暂无消息，直接发消息或点击上方「💬 让对方主动发消息」') + '</div>' +
+          '</div>';
+        return;
+      }
+
+      if (view === 'offline') {
+        container.innerHTML = list.map((m, idx) => {
+          const isMe = m.role === 'user';
+          if (isMe) {
+            return (
+              '<div class="flex justify-end fade-in group">' +
+                '<div ondblclick="openEditMsg(' + idx + ')" class="max-w-[85%] rounded-2xl rounded-tr-sm bg-amber-500 text-slate-950 px-4 py-3 text-sm leading-relaxed shadow-sm whitespace-pre-wrap cursor-pointer">' +
+                  esc(m.content) +
+                '</div>' +
+              '</div>'
+            );
+          }
+          const { body, options } = extractOfflineOptions(m.content);
+          const isLast = idx === list.length - 1;
+          const optHtml = (options.length && isLast)
+            ? '<div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">' +
+                '<div class="text-[11px] font-bold text-slate-400">选择你的行动：</div>' +
+                '<div class="grid grid-cols-1 gap-1.5">' +
+                  options.map(o =>
+                    '<button onclick="pickOfflineOption(\'' + esc(o.key + '. ' + o.text).replace(/'/g, "\\'") + '\')" class="text-left px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-amber-500/15 hover:border-amber-500/40 border border-transparent text-xs leading-relaxed transition-all">' +
+                      '<span class="font-bold text-amber-600 dark:text-amber-400 mr-1.5">' + esc(o.key) + '.</span>' + esc(o.text) +
+                    '</button>'
+                  ).join('') +
+                '</div>' +
+              '</div>'
+            : '';
+          return (
+            '<div class="fade-in group">' +
+              '<div ondblclick="openEditMsg(' + idx + ')" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm cursor-pointer">' +
+                '<div class="flex items-center justify-between mb-2 text-[11px] text-slate-400">' +
+                  '<span class="font-bold text-amber-600 dark:text-amber-400">' + esc(c.name) + '</span>' +
+                  '<div class="flex items-center gap-2">' +
+                    '<span>' + esc(m.time || '') + '</span>' +
+                    '<button onclick="event.stopPropagation();deleteSingleMsg(' + idx + ')" class="opacity-0 group-hover:opacity-100 hover:text-rose-500 transition-opacity">🗑️</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="text-[15px] leading-[1.85] text-slate-800 dark:text-slate-200 whitespace-pre-wrap">' + esc(body) + '</div>' +
+                optHtml +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      } else {
+        const { cAcc } = getCurrentAccPair(c, view);
+        const isKkt = view === 'kkt';
+        container.innerHTML = list.map((m, idx) => {
+          const isMe = m.role === 'user';
+          const bubbles = String(m.content || '').split(/\s*\|\|\|?\s*/).filter(Boolean);
+          return (
+            '<div class="flex flex-col ' + (isMe ? 'items-end' : 'items-start') + ' gap-1.5 fade-in group">' +
+              (!isMe ? '<div class="flex items-center gap-1.5 px-1"><span class="text-sm">' + esc(cAcc ? cAcc.avatar : '👤') + '</span><span class="text-[11px] font-semibold ' + (isKkt ? 'text-slate-700' : 'text-slate-400') + '">' + esc(cAcc ? cAcc.name : c.name) + '</span></div>' : '') +
+              bubbles.map((b, bIdx) => {
+                const isLastB = bIdx === bubbles.length - 1;
+                const bubbleCls = isKkt
+                  ? (isMe ? 'kkt-me rounded-2xl rounded-tr-sm' : 'kkt-other rounded-2xl rounded-tl-sm shadow-xs')
+                  : (isMe ? 'bg-[#1D9BF0] text-white rounded-2xl rounded-br-sm' : 'bg-[#2F3336] text-white rounded-2xl rounded-bl-sm');
+                return (
+                  '<div class="flex items-end gap-1.5 max-w-[82%] ' + (isMe ? 'flex-row-reverse' : '') + '">' +
+                    '<div ondblclick="openEditMsg(' + idx + ')" class="px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap cursor-pointer ' + bubbleCls + '">' + esc(b) + '</div>' +
+                    (isLastB ? '<div class="flex flex-col items-' + (isMe ? 'end' : 'start') + ' text-[10px] shrink-0 ' + (isKkt ? 'text-slate-600' : 'text-slate-500') + '">' +
+                      (isKkt && isMe && idx === list.length - 1 ? '<span class="text-amber-600 font-bold leading-none mb-0.5">1</span>' : '') +
+                      '<span>' + esc(m.time || '') + '</span>' +
+                    '</div>' : '') +
+                    (isLastB ? '<button onclick="deleteSingleMsg(' + idx + ')" class="opacity-0 group-hover:opacity-100 text-[11px] px-1 hover:text-rose-500 transition-opacity" title="删除">🗑️</button>' : '') +
+                  '</div>'
+                );
+              }).join('') +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      const area = document.getElementById('chatScrollArea');
+      area.scrollTop = area.scrollHeight;
+    }
+
+    function pickOfflineOption(text) {
+      const inp = document.getElementById('chatInput');
+      if (/自行输入|自由输入|自定义/.test(text)) {
+        inp.focus();
+        return;
+      }
+      inp.value = text.replace(/^[A-Da-d]\.\s*/, '');
+      sendUserMessage();
+    }
+
+    function cleanCurrentOnlineThread() {
+      const key = getCurrentThreadKey();
+      const list = state.threads[key] || [];
+      let changed = 0;
+      list.forEach(m => {
+        if (m.role === 'assistant') {
+          const next = sanitizeOnlineBubbles(m.content).join(' || ');
+          if (next !== m.content) {
+            m.content = next;
+            changed++;
+          }
+        }
+      });
+      saveState();
+      renderChatMessages(getActiveChar());
+      showToast(changed ? '🧹 已净化 ' + changed + ' 条消息中的旁白/选项杂项' : '本页已经很干净了', 'success');
+    }
+
+    // =========================================================================
+    // 9. CHAT ACTIONS (SEND, NPC INITIATE, REGEN, UNDO, CLEAR, OPENING)
+    // =========================================================================
+    function handleChatKeydown(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendUserMessage();
+      }
+    }
+
+    async function sendUserMessage() {
+      if (isBusy) return;
+      const inp = document.getElementById('chatInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      const c = getActiveChar();
+      if (!c) return;
+      const key = getCurrentThreadKey();
+      if (!state.threads[key]) state.threads[key] = [];
+      state.threads[key].push({ role: 'user', content: text, time: nowTimeStr() });
+      inp.value = '';
+      saveState();
+      renderChatMessages(c);
+      await requestAssistantReply(c, key, null);
+    }
+
+    async function triggerNpcMessage() {
+      if (isBusy) return;
+      if (state.activeView !== 'kkt' && state.activeView !== 'x_dm') return;
+      const c = getActiveChar();
+      const key = getCurrentThreadKey();
+      if (!state.threads[key]) state.threads[key] = [];
+      isBusy = true;
+      showLoading('对方正在输入中...', c.name);
+      try {
+        const sys = buildChatSystemPrompt(c, state.activeView);
+        const hist = state.threads[key].slice(-12).map(m => ({ role: m.role, content: m.content }));
+        const memCtx = getImmediateMemoryContext(c, state.activeView, key);
+        hist.push({
+          role: 'user',
+          content:
+            (memCtx ? memCtx + '\n\n' : '') +
+            '（系统指令：请结合上述刚发生在其他平台的真实记忆，以当前账号身份主动给对方发 1~3 条真实的手机短消息。必须严格只返回 JSON {"bubbles": ["消息1", "消息2"]}，若含韩语括号内翻译必须为简体中文、严禁英文！绝对禁止旁白、提示、分隔线、[未读]、@handle:前缀或 A/B/C/D 选项！）'
+        });
+        const reply = await callAI(sys, hist, ONLINE_BUBBLES_CONFIG);
+        const finalContent = sanitizeOnlineBubbles(reply).join(' || ');
+        state.threads[key].push({ role: 'assistant', content: finalContent, time: nowTimeStr() });
+        saveState();
+        hideLoading();
+        renderChatMessages(c);
+      } catch (err) {
+        hideLoading();
+        showToast('发送失败：' + err.message, 'error');
+      } finally {
+        isBusy = false;
+      }
+    }
+
+    async function requestAssistantReply(c, key, oneShotDm) {
+      isBusy = true;
+      document.getElementById('btnSendMsg').disabled = true;
+      const isOnlineChat = (state.activeView === 'kkt' || state.activeView === 'x_dm');
+      showLoading(isOnlineChat ? '对方正在输入中...' : '正在推演剧情...', c.name);
+      try {
+        const sys = buildChatSystemPrompt(c, null, oneShotDm);
+        const hist = (state.threads[key] || []).slice(-16).map(m => ({ role: m.role, content: m.content }));
+        const memCtx = getImmediateMemoryContext(c, state.activeView, key);
+        if (isOnlineChat && hist.length > 0) {
+          const last = hist[hist.length - 1];
+          hist[hist.length - 1] = {
+            role: last.role,
+            content:
+              (memCtx ? memCtx + '\n\n---\n【玩家当前发来的消息】\n' : '') +
+              last.content +
+              '\n\n[格式与语言铁律：当前为手机聊天界面，只返回 JSON {"bubbles": ["短消息1", "短消息2"]}；必须自然衔接上面同步的跨平台记忆（匿名小号不掉马）；所有中文及韩语括号翻译必须100%为简体中文、严禁英文；严禁旁白、提示、分隔线、[未读]、@handle:前缀或 A/B/C/D 选项]'
+          };
+        } else if (!isOnlineChat && hist.length > 0) {
+          const last = hist[hist.length - 1];
+          hist[hist.length - 1] = {
+            role: last.role,
+            content:
+              (memCtx ? memCtx + '\n\n---\n【玩家当前线下行动】\n' : '') +
+              last.content +
+              '\n\n[语言与记忆铁律：必须明确记得上面同步的线上聊天/互动记忆（非匿名小号可直接提及，匿名小号严禁掉马）；全程使用简体中文，如含外语括号内翻译必须是简体中文，严禁英文]'
+          };
+        } else if (oneShotDm && hist.length === 0) {
+          hist.push({ role: 'user', content: (memCtx ? memCtx + '\n\n' : '') + '请立即按 DM 场外导演指令推进当前场景。' });
+        }
+        const reply = await callAI(sys, hist, isOnlineChat ? ONLINE_BUBBLES_CONFIG : null);
+        const finalContent = isOnlineChat ? sanitizeOnlineBubbles(reply).join(' || ') : reply.trim();
+        state.threads[key].push({ role: 'assistant', content: finalContent, time: nowTimeStr() });
+        saveState();
+        hideLoading();
+        renderChatMessages(c);
+      } catch (err) {
+        hideLoading();
+        showToast('生成失败：' + err.message, 'error');
+      } finally {
+        isBusy = false;
+        document.getElementById('btnSendMsg').disabled = false;
+      }
+    }
+
+    async function generateOpeningForChar(c) {
+      if (isBusy || !c) return;
+      const key = 'offline::' + c.id;
+      state.threads[key] = [];
+      isBusy = true;
+      showLoading('正在生成首幕开场...', c.name);
+      try {
+        const sys = buildChatSystemPrompt(c, 'offline');
+        const reply = await callAI(sys, [{ role: 'user', content: '请严格按照核心指令与当前人设，直接开启第一幕高张力线下开场（全程使用简体中文）。' }], null);
+        state.threads[key].push({ role: 'assistant', content: reply.trim(), time: nowTimeStr() });
+        saveState();
+        hideLoading();
+        renderWorkspace();
+      } catch (err) {
+        hideLoading();
+        showToast('开场生成失败：' + err.message, 'error');
+      } finally {
+        isBusy = false;
+      }
+    }
+
+    async function rerollOpening() {
+      const c = getActiveChar();
+      if (!c) return;
+      const ok = await customConfirm('重随当前男主开场', '将清空与「' + c.name + '」的线下记录并重新生成首幕开场。确定继续吗？');
+      if (!ok) return;
+      state.activeView = 'offline';
+      await generateOpeningForChar(c);
+    }
+
+    async function regenerateLastReply() {
+      if (isBusy) return;
+      const c = getActiveChar();
+      const key = getCurrentThreadKey();
+      const list = state.threads[key] || [];
+      if (!list.length) return;
+      if (list[list.length - 1].role === 'assistant') list.pop();
+      saveState();
+      renderChatMessages(c);
+      if (!list.length && state.activeView === 'offline') {
+        await generateOpeningForChar(c);
+      } else if (!list.length) {
+        await triggerNpcMessage();
+      } else {
+        await requestAssistantReply(c, key, null);
+      }
+    }
+
+    function undoLastTurn() {
+      const c = getActiveChar();
+      const key = getCurrentThreadKey();
+      const list = state.threads[key] || [];
+      if (!list.length) return;
+      if (list[list.length - 1].role === 'assistant') list.pop();
+      if (list.length && list[list.length - 1].role === 'user') list.pop();
+      saveState();
+      renderChatMessages(c);
+      showToast('已撤回上一轮', 'info');
+    }
+
+    async function clearCurrentThread() {
+      const ok = await customConfirm('清空当前频道', '确定要清空当前视图的聊天/剧情记录吗？');
+      if (!ok) return;
+      const key = getCurrentThreadKey();
+      state.threads[key] = [];
+      saveState();
+      renderChatMessages(getActiveChar());
+      showToast('已清空当前频道', 'success');
+    }
+
+    function openEditMsg(idx) {
+      const key = getCurrentThreadKey();
+      const list = state.threads[key] || [];
+      if (!list[idx]) return;
+      editingMsgIdx = idx;
+      document.getElementById('editMsgText').value = list[idx].content;
+      openModal('editMsgModal');
+    }
+
+    function saveEditMsg() {
+      const key = getCurrentThreadKey();
+      const list = state.threads[key] || [];
+      if (editingMsgIdx >= 0 && list[editingMsgIdx]) {
+        list[editingMsgIdx].content = document.getElementById('editMsgText').value;
+        saveState();
+        renderChatMessages(getActiveChar());
+        showToast('已保存修改', 'success');
+      }
+      closeModal('editMsgModal');
+    }
+
+    function deleteSingleMsg(idx) {
+      const key = getCurrentThreadKey();
+      const list = state.threads[key] || [];
+      if (idx >= 0 && list[idx]) {
+        list.splice(idx, 1);
+        saveState();
+        renderChatMessages(getActiveChar());
+      }
+    }
+
+    // =========================================================================
+    // 10. X FEED (TWITTER HOME TIMELINE)
+    // =========================================================================
+    function getXPlayerAccounts() {
+      return getEligibleAccounts(state.playerAccounts, 'x');
+    }
+
+    function getXCharAccounts(c) {
+      return getEligibleAccounts(c ? c.accounts : [], 'x');
+    }
+
+    function onSelectXFeedPlayerAcc(id) {
+      state.xFeedPlayerAccId = id;
+      saveState();
+      renderXFeed(getActiveChar());
+    }
+
+    function selectXFeedCharFilter(id) {
+      state.xFeedFilterAccId = id;
+      saveState();
+      renderXFeed(getActiveChar());
+    }
+
+    function renderXFeed(c) {
+      if (!c) return;
+      const pList = getXPlayerAccounts();
+      const pAcc = pList.find(a => a.id === state.xFeedPlayerAccId) || pList[0];
+      if (pAcc) state.xFeedPlayerAccId = pAcc.id;
+
+      document.getElementById('xFeedPlayerSel').innerHTML = pList.map(a =>
+        '<option value="' + a.id + '" ' + (pAcc && a.id === pAcc.id ? 'selected' : '') + '>' + esc(a.name) + ' (' + esc(a.handle) + ')' + (a.identityIsolated ? ' 🔒' : '') + '</option>'
+      ).join('');
+
+      const isoBadge = document.getElementById('xFeedIsoBadge');
+      if (pAcc && pAcc.identityIsolated) {
+        isoBadge.textContent = '🧠 记忆互通 · 🎭 身份隔离中';
+        isoBadge.className = 'text-[11px] px-2.5 py-1 rounded-full font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      } else {
+        isoBadge.textContent = '🧠 记忆互通 · 🔗 已关联大号';
+        isoBadge.className = 'text-[11px] px-2.5 py-1 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      }
+
+      // Composer identity
+      if (pAcc) {
+        document.getElementById('xCompAvatar').textContent = pAcc.avatar || '我';
+        document.getElementById('xCompName').textContent = pAcc.name;
+        document.getElementById('xCompHandle').textContent = pAcc.handle;
+        const cIso = document.getElementById('xCompIso');
+        cIso.textContent = pAcc.identityIsolated ? '🔒 匿名隔离' : '公开身份';
+        cIso.className = 'text-[10px] px-2 py-0.5 rounded-full ' + (pAcc.identityIsolated ? 'bg-amber-500/20 text-amber-300' : 'bg-[#1D9BF0]/20 text-[#1D9BF0]');
+      }
+
+      // Char account filter tabs
+      const cList = getXCharAccounts(c);
+      const curFilter = state.xFeedFilterAccId || 'all';
+      const tabsHtml = [
+        '<button onclick="selectXFeedCharFilter(\'all\')" class="px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors ' + (curFilter === 'all' ? 'bg-[#1D9BF0] text-white' : 'bg-[#16181C] text-slate-400 hover:text-white border border-[#2F3336]') + '">全部动态</button>'
+      ].concat(cList.map(a =>
+        '<button onclick="selectXFeedCharFilter(\'' + a.id + '\')" class="px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors ' + (curFilter === a.id ? 'bg-[#1D9BF0] text-white' : 'bg-[#16181C] text-slate-400 hover:text-white border border-[#2F3336]') + '">' +
+          esc(a.name) + ' <span class="opacity-70 font-mono text-[10px]">' + esc(a.handle) + '</span>' + (a.type === 'anonymous' ? ' 🔒' : '') +
+        '</button>'
+      )).join('');
+      document.getElementById('xFeedCharTabs').innerHTML = tabsHtml;
+
+      // Rule banner
+      const selectedCharAcc = cList.find(a => a.id === curFilter);
+      const banner = document.getElementById('xFeedRuleBanner');
+      if (selectedCharAcc && selectedCharAcc.type === 'anonymous') {
+        banner.className = 'px-3 py-1.5 rounded-xl text-[11px] leading-snug border border-amber-500/30 bg-amber-500/10 text-amber-300';
+        banner.textContent = '🔒 匿名小号防掉马模式：严格遵循该账号简介/发帖设定，仅发脱敏动态，严禁提及真名、职业线索或私聊口吻。';
+      } else {
+        banner.className = 'px-3 py-1.5 rounded-xl text-[11px] leading-snug border border-[#2F3336] bg-[#16181C] text-slate-400';
+        banner.textContent = '𝕏 公开时间线模式：遵循账号简介、世界书与跨平台记忆，绝不混入一对一私信口吻。';
+      }
+
+      // Posts list
+      const allPosts = state.xPosts[c.id] || [];
+      const posts = curFilter === 'all' ? allPosts : allPosts.filter(p => p.authorAccId === curFilter || p.isPlayer);
+      const feedEl = document.getElementById('xFeedList');
+      if (!posts.length) {
+        feedEl.innerHTML = '<div class="text-center py-16 text-xs text-slate-500">时间线还是空的，发一条推文或点击上方「✨ 刷新/生成男主新动态」吧</div>';
+        return;
+      }
+
+      feedEl.innerHTML = posts.map(p => {
+        const showComments = openCommentPostIds.has(p.id);
+        return (
+          '<article class="p-4 hover:bg-white/[0.02] transition-colors fade-in">' +
+            '<div class="flex gap-3">' +
+              '<div class="w-10 h-10 rounded-full bg-[#16181C] border border-[#2F3336] flex items-center justify-center text-base shrink-0">' + esc(p.authorAvatar || '👤') + '</div>' +
+              '<div class="flex-1 min-w-0">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                  '<div class="flex items-center gap-1.5 min-w-0 flex-wrap">' +
+                    '<span class="text-sm font-bold text-white truncate">' + esc(p.authorName) + '</span>' +
+                    (p.isLocked ? '<span class="text-xs text-amber-400" title="锁推/匿名小号">🔒</span>' : '') +
+                    '<span class="text-xs text-slate-500 font-mono truncate">' + esc(p.authorHandle) + '</span>' +
+                    '<span class="text-xs text-slate-500">· ' + esc(p.time || '') + '</span>' +
+                  '</div>' +
+                  '<button onclick="deleteTweet(\'' + p.id + '\')" class="text-slate-600 hover:text-rose-500 text-xs px-1">🗑️</button>' +
+                '</div>' +
+                '<div class="mt-1.5 text-[15px] leading-relaxed text-slate-100 whitespace-pre-wrap">' + esc(p.content) + '</div>' +
+                (p.imageDesc ? '<div class="mt-2.5 p-3 rounded-2xl bg-[#16181C] border border-[#2F3336] text-xs text-slate-300 flex items-start gap-2"><span>🖼️</span><span>' + esc(p.imageDesc) + '</span></div>' : '') +
+                '<div class="mt-3 flex items-center gap-8 text-xs text-slate-500">' +
+                  '<button onclick="toggleTweetComments(\'' + p.id + '\')" class="flex items-center gap-1.5 hover:text-[#1D9BF0]"><span>💬</span><span>' + (p.replies ? p.replies.length : 0) + '</span></button>' +
+                  '<button onclick="toggleTweetRetweet(\'' + p.id + '\')" class="flex items-center gap-1.5 ' + (p.retweeted ? 'text-emerald-400' : 'hover:text-emerald-400') + '"><span>🔁</span><span>' + (p.retweets || 0) + '</span></button>' +
+                  '<button onclick="toggleTweetLike(\'' + p.id + '\')" class="flex items-center gap-1.5 ' + (p.liked ? 'text-rose-500' : 'hover:text-rose-500') + '"><span>' + (p.liked ? '❤️' : '🤍') + '</span><span>' + (p.likes || 0) + '</span></button>' +
+                '</div>' +
+                (showComments ? (
+                  '<div class="mt-3 pt-3 border-t border-[#2F3336] space-y-2.5">' +
+                    (p.replies || []).map(r =>
+                      '<div class="p-2.5 rounded-xl bg-[#16181C] text-xs space-y-1">' +
+                        '<div class="flex items-center gap-1.5"><span class="font-bold text-slate-200">' + esc(r.authorName) + '</span><span class="text-slate-500 font-mono text-[10px]">' + esc(r.authorHandle) + '</span><span class="text-slate-600 text-[10px]">· ' + esc(r.time || '') + '</span></div>' +
+                        '<div class="text-slate-300 leading-relaxed">' + esc(r.content) + '</div>' +
+                      '</div>'
+                    ).join('') +
+                    '<div class="flex gap-2">' +
+                      '<input id="replyInp_' + p.id + '" type="text" onkeydown="if(event.key===\'Enter\') submitTweetReply(\'' + p.id + '\')" placeholder="以 ' + esc(pAcc ? pAcc.name : '当前账号') + ' 回复推文..." class="flex-1 rounded-full bg-[#16181C] border border-[#2F3336] px-3.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#1D9BF0]" />' +
+                      '<button onclick="submitTweetReply(\'' + p.id + '\')" class="px-3.5 py-1.5 rounded-full bg-[#1D9BF0] hover:bg-[#1a8cd8] text-white text-xs font-bold">回复</button>' +
+                    '</div>' +
+                  '</div>'
+                ) : '') +
+              '</div>' +
+            '</div>' +
+          '</article>'
+        );
+      }).join('');
+    }
+
+    async function generateMaleLeadTweet() {
+      if (isBusy) return;
+      const c = getActiveChar();
+      if (!c) return;
+      const cList = getXCharAccounts(c);
+      const cAcc = cList.find(a => a.id === state.xFeedFilterAccId) || cList[0];
+      if (!cAcc) return;
+
+      isBusy = true;
+      showLoading('正在刷出新推文...', cAcc.name + ' (' + cAcc.handle + ')');
+      try {
+        const existingPosts = (state.xPosts[c.id] || []).filter(p => p.authorAccId === cAcc.id).slice(0, 8);
+        const historyBlock = existingPosts.length
+          ? '【历史已发推文（严禁重复主题、句式、情绪或配图！）】\n' + existingPosts.map((p, i) => (i + 1) + '. ' + p.content + (p.imageDesc ? ' [图:' + p.imageDesc + ']' : '')).join('\n')
+          : '';
+
+        const customBioBlock = cAcc.bio && cAcc.bio.trim()
+          ? '【该账号专属简介与发帖内容设定（必须严格优先遵循！）】\n' + cAcc.bio.trim() + '\n\n'
+          : '';
+
+        const accountRule = cAcc.type === 'anonymous'
+          ? '【匿名/锁推小号防掉马铁律】\n1. 严格遵循上面的账号专属设定与核心指令。\n2. 绝对禁止泄露男主真实姓名、职业、具体行程、住所或可定位信息。\n3. 绝对禁止写成一对一私信口吻或对玩家喊话，必须是发在自己时间线上的真实推文（20~90字）。'
+          : '【公开/半公开大号发推规则】\n1. 符合角色身份与公开营业/生活切面，简短真实（20~90字）。\n2. 严禁写成一对一私信口吻。';
+
+        const dmBlock = getActiveDmPromptBlock();
+        const coreExcerpt = state.systemPrompt.trim()
+          ? '【用户核心指令参考（如其中包含该角色X小号/社交动态设定，请务必遵循）】\n' + state.systemPrompt.trim().slice(0, 2500) + '\n\n'
+          : '';
+        const wbBlock = getEnabledWorldbookBlock();
+        const memCtx = cAcc.type === 'anonymous' ? '' : getImmediateMemoryContext(c, 'x_feed', '');
+
+        const tweetSystemPrompt =
+          '你正在模拟 X (Twitter) 社交平台的时间线推文生成。\n' +
+          '角色基础信息：' + c.name + '（身份：' + (c.role || '未知') + '；性格标签：' + (c.tags || []).join('、') + '；简介：' + (c.bio || '无').slice(0, 300) + '）。\n' +
+          '当前发推账号：' + cAcc.name + ' (' + cAcc.handle + ')，类型：' + accTypeLabel(cAcc.type) + '。\n\n' +
+          customBioBlock +
+          (dmBlock ? dmBlock + '\n\n' : '') +
+          (wbBlock ? wbBlock.slice(0, 2500) + '\n\n' : '') +
+          coreExcerpt +
+          (memCtx ? memCtx + '\n\n' : '') +
+          accountRule + '\n\n' +
+          (historyBlock ? historyBlock + '\n\n' : '') +
+          '【语言与输出铁律】全程使用简体中文（若含韩语括号翻译必须为简体中文，严禁英文！）。严格返回 JSON：{"content":"推文正文","imageDesc":"可选配图画面描述，无配图则为空字符串"}';
+
+        const res = await callAI(tweetSystemPrompt, [{ role: 'user', content: '请生成一条全新的、不与历史重复的 X 时间线推文。' }], { responseMimeType: 'application/json' });
+        const match = res.match(/\{[\s\S]*\}/);
+        const parsed = JSON.parse(match ? match[0] : res);
+        if (!state.xPosts[c.id]) state.xPosts[c.id] = [];
+        state.xPosts[c.id].unshift({
+          id: uid('tw'),
+          isPlayer: false,
+          authorAccId: cAcc.id,
+          authorAvatar: cAcc.avatar || '🌟',
+          authorName: cAcc.name,
+          authorHandle: cAcc.handle,
+          isLocked: cAcc.type === 'anonymous',
+          content: (parsed.content || '……').trim(),
+          imageDesc: (parsed.imageDesc || '').trim(),
+          time: nowTimeStr(),
+          likes: Math.floor(Math.random() * 80),
+          retweets: Math.floor(Math.random() * 20),
+          liked: false,
+          retweeted: false,
+          replies: []
+        });
+        saveState();
+        hideLoading();
+        renderXFeed(c);
+      } catch (err) {
+        hideLoading();
+        showToast('生成推文失败：' + err.message, 'error');
+      } finally {
+        isBusy = false;
+      }
+    }
+
+    async function publishPlayerTweet() {
+      const c = getActiveChar();
+      if (!c) return;
+      const textEl = document.getElementById('xCompText');
+      const imgEl = document.getElementById('xCompImg');
+      const content = textEl.value.trim();
+      const imgDesc = imgEl.value.trim();
+      if (!content && !imgDesc) return;
+
+      const pList = getXPlayerAccounts();
+      const pAcc = pList.find(a => a.id === state.xFeedPlayerAccId) || pList[0];
+      if (!state.xPosts[c.id]) state.xPosts[c.id] = [];
+      state.xPosts[c.id].unshift({
+        id: uid('tw'),
+        isPlayer: true,
+        authorAccId: pAcc.id,
+        authorAvatar: pAcc.avatar || '✨',
+        authorName: pAcc.name,
+        authorHandle: pAcc.handle,
+        isLocked: pAcc.type === 'anonymous',
+        content: content,
+        imageDesc: imgDesc,
+        time: nowTimeStr(),
+        likes: 0,
+        retweets: 0,
+        liked: false,
+        retweeted: false,
+        replies: []
+      });
+      textEl.value = '';
+      imgEl.value = '';
+      saveState();
+      renderXFeed(c);
+      showToast('推文已发布', 'success');
+    }
+
+    function toggleTweetComments(id) {
+      if (openCommentPostIds.has(id)) openCommentPostIds.delete(id);
+      else openCommentPostIds.add(id);
+      renderXFeed(getActiveChar());
+    }
+
+    function toggleTweetLike(id) {
+      const c = getActiveChar();
+      const p = (state.xPosts[c.id] || []).find(x => x.id === id);
+      if (!p) return;
+      p.liked = !p.liked;
+      p.likes = Math.max(0, (p.likes || 0) + (p.liked ? 1 : -1));
+      saveState();
+      renderXFeed(c);
+    }
+
+    function toggleTweetRetweet(id) {
+      const c = getActiveChar();
+      const p = (state.xPosts[c.id] || []).find(x => x.id === id);
+      if (!p) return;
+      p.retweeted = !p.retweeted;
+      p.retweets = Math.max(0, (p.retweets || 0) + (p.retweeted ? 1 : -1));
+      saveState();
+      renderXFeed(c);
+    }
+
+    function deleteTweet(id) {
+      const c = getActiveChar();
+      state.xPosts[c.id] = (state.xPosts[c.id] || []).filter(x => x.id !== id);
+      saveState();
+      renderXFeed(c);
+    }
+
+    async function submitTweetReply(postId) {
+      if (isBusy) return;
+      const c = getActiveChar();
+      const post = (state.xPosts[c.id] || []).find(x => x.id === postId);
+      const inp = document.getElementById('replyInp_' + postId);
+      if (!post || !inp) return;
+      const text = inp.value.trim();
+      if (!text) return;
+
+      const pList = getXPlayerAccounts();
+      const pAcc = pList.find(a => a.id === state.xFeedPlayerAccId) || pList[0];
+      if (!post.replies) post.replies = [];
+      post.replies.push({
+        id: uid('rp'),
+        authorName: pAcc.name,
+        authorHandle: pAcc.handle,
+        content: text,
+        time: nowTimeStr()
+      });
+      inp.value = '';
+      saveState();
+      renderXFeed(c);
+
+      isBusy = true;
+      showLoading('等待评论区回复...', post.authorName);
+      try {
+        const wbBlock = getEnabledWorldbookBlock();
+        const memCtx = getImmediateMemoryContext(c, 'x_feed', '');
+        const replySys =
+          '你是 ' + c.name + '（' + (c.role || '') + '）。现在在 X (Twitter) 推文评论区回复一条评论。\n' +
+          '规则：简短自然（5~40字），符合 X 公开/半公开评论区礼仪，不要写小说旁白。\n' +
+          '【语言铁律】必须使用简体中文，如含韩语则括号内翻译必须为简体中文，绝对禁止英文翻译！\n' +
+          (wbBlock ? wbBlock.slice(0, 2000) + '\n' : '') +
+          (memCtx ? memCtx + '\n' : '') +
+          (getActiveDmPromptBlock() ? getActiveDmPromptBlock() + '\n' : '') +
+          (pAcc.identityIsolated ? '【严格身份隔离】评论者「' + pAcc.name + ' (' + pAcc.handle + ')」是匿名陌生网友，你绝对不知道对方是现实中的玩家，严禁叫亲密称呼或认出身份！\n' : '') +
+          (post.isLocked ? '【匿名小号防掉马】你此刻使用的是匿名小号，回复时绝不暴露真实身份或现实遭遇！' : '');
+
+        const userMsg = '原推文（' + post.authorName + '）：' + post.content + '\n' + pAcc.name + ' 评论道：' + text + '\n请直接给出你作为 ' + (post.isPlayer ? c.name : post.authorName) + ' 的简短评论回复。';
+        const reply = await callAI(replySys, [{ role: 'user', content: userMsg }], null);
+        post.replies.push({
+          id: uid('rp'),
+          authorName: post.isPlayer ? c.name : post.authorName,
+          authorHandle: post.isPlayer ? ((c.accounts[0] && c.accounts[0].handle) || '@user') : post.authorHandle,
+          content: reply.trim(),
+          time: nowTimeStr()
+        });
+        saveState();
+        hideLoading();
+        renderXFeed(c);
+      } catch (err) {
+        hideLoading();
+        showToast('回复失败：' + err.message, 'error');
+      } finally {
+        isBusy = false;
+      }
+    }
+
+    // =========================================================================
+    // 11. CONFIG CENTER, WORLDBOOK, CHARACTER, ACCOUNT, DM, MEMORY MODALS
+    // =========================================================================
+    function setCfgGeminiModel(modelName) {
+      document.getElementById('cfgGeminiModel').value = modelName;
+      markConfigUnsaved();
+    }
+
+    function openConfigModal(tab) {
+      document.getElementById('cfgSystemPrompt').value = state.systemPrompt || '';
+      document.getElementById('cfgPromptChars').textContent = (state.systemPrompt || '').length + ' 字';
+
+      const pp = state.playerPersona;
+      document.getElementById('cfgDynamicBlank').checked = !!pp.dynamicBlank;
+      document.getElementById('cfgPlayerName').value = pp.name || '';
+      document.getElementById('cfgPlayerIdentity').value = pp.identity || '';
+      document.getElementById('cfgPlayerAppearance').value = pp.appearance || '';
+      document.getElementById('cfgPlayerTraits').value = pp.traits || '';
+
+      const eng = (state.apiConfig && state.apiConfig.engine) || 'gemini';
+      document.querySelectorAll('input[name="cfgEngine"]').forEach(r => { r.checked = (r.value === eng); });
+      document.getElementById('cfgGeminiFields').classList.toggle('hidden', eng !== 'gemini');
+      document.getElementById('cfgOpenaiFields').classList.toggle('hidden', eng !== 'openai');
+      document.getElementById('cfgGeminiKey').value = state.apiConfig.geminiKey || '';
+      document.getElementById('cfgGeminiModel').value = state.apiConfig.geminiModel || '';
+      document.getElementById('cfgApiBase').value = state.apiConfig.baseUrl || '';
+      document.getElementById('cfgApiKey').value = state.apiConfig.apiKey || '';
+      document.getElementById('cfgApiModel').value = state.apiConfig.model || '';
+
+      renderWorldbookLists();
+      renderConfigPersonaLists();
+      markConfigSaved();
+      switchConfigTab(tab || 'prompt');
+      openModal('configModal');
+    }
+
+    function switchConfigTab(tab) {
+      ['prompt', 'worldbook', 'persona', 'api', 'backup'].forEach(t => {
+        document.getElementById('cfgPanel-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('cfgTab-' + t);
+        btn.className = t === tab
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-500 text-slate-950'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400';
+      });
+    }
+
+    function onCfgEngineChange(eng) {
+      document.getElementById('cfgGeminiFields').classList.toggle('hidden', eng !== 'gemini');
+      document.getElementById('cfgOpenaiFields').classList.toggle('hidden', eng !== 'openai');
+      markConfigUnsaved();
+    }
+
+    function markConfigUnsaved() {
+      document.getElementById('cfgPromptChars').textContent = (document.getElementById('cfgSystemPrompt').value || '').length + ' 字';
+      document.getElementById('cfgSaveDot').className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse';
+      document.getElementById('cfgSaveStatus').textContent = '有未保存的更改';
+    }
+
+    function markConfigSaved() {
+      document.getElementById('cfgSaveDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+      document.getElementById('cfgSaveStatus').textContent = '已保存至本地（' + (state.systemPrompt || '').length + ' 字）';
+    }
+
+    function saveConfigModal() {
+      state.systemPrompt = document.getElementById('cfgSystemPrompt').value;
+      state.playerPersona.dynamicBlank = document.getElementById('cfgDynamicBlank').checked;
+      state.playerPersona.name = document.getElementById('cfgPlayerName').value.trim();
+      state.playerPersona.identity = document.getElementById('cfgPlayerIdentity').value.trim();
+      state.playerPersona.appearance = document.getElementById('cfgPlayerAppearance').value.trim();
+      state.playerPersona.traits = document.getElementById('cfgPlayerTraits').value.trim();
+
+      const engEl = document.querySelector('input[name="cfgEngine"]:checked');
+      state.apiConfig.engine = engEl ? engEl.value : 'gemini';
+      state.apiConfig.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
+      state.apiConfig.geminiModel = document.getElementById('cfgGeminiModel').value.trim();
+      state.apiConfig.baseUrl = document.getElementById('cfgApiBase').value.trim();
+      state.apiConfig.apiKey = document.getElementById('cfgApiKey').value.trim();
+      state.apiConfig.model = document.getElementById('cfgApiModel').value.trim();
+
+      saveState();
+      markConfigSaved();
+      if (state.screen === 'workspace') renderWorkspace();
+      showToast('✅ 配置已保存并生效！', 'success');
+    }
+
+    function renderConfigPersonaLists() {
+      document.getElementById('cfgPlayerAccList').innerHTML = state.playerAccounts
+        .map(a => renderAccountCardHtml(a, 'player', null, false)).join('');
+      document.getElementById('cfgRosterList').innerHTML = state.roster.map(c =>
+        '<div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div><span class="text-xs font-bold">' + esc(c.name) + '</span> <span class="text-[10px] text-slate-400">' + esc(c.role || '') + '</span></div>' +
+            '<div class="flex gap-1">' +
+              '<button onclick="openAccountModal(\'char\', \'' + c.id + '\')" class="text-[11px] text-amber-500 font-bold px-1.5">＋账号</button>' +
+              '<button onclick="openCharModal(\'' + c.id + '\')" class="text-xs px-1">✏️</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="space-y-1.5">' + (c.accounts || []).map(a => renderAccountCardHtml(a, 'char', c.id, false)).join('') + '</div>' +
+        '</div>'
+      ).join('');
+    }
+
+    // Worldbook
+    function openWorldbookModal() {
+      document.getElementById('wbTitle').value = '';
+      document.getElementById('wbContent').value = '';
+      openModal('worldbookModal');
+    }
+
+    function saveWorldbookModal() {
+      const title = document.getElementById('wbTitle').value.trim() || '未命名模块';
+      const content = document.getElementById('wbContent').value.trim();
+      if (!content) { showToast('请输入世界书内容', 'error'); return; }
+      state.worldbook.push({ id: uid('wb'), title, content, enabled: true });
+      saveState();
+      renderWorldbookLists();
+      closeModal('worldbookModal');
+      showToast('✅ 世界书模块已添加', 'success');
+    }
+
+    function toggleWorldbook(id, enabled) {
+      const w = state.worldbook.find(x => x.id === id);
+      if (w) { w.enabled = !!enabled; saveState(); }
+    }
+
+    function deleteWorldbook(id) {
+      state.worldbook = state.worldbook.filter(x => x.id !== id);
+      saveState();
+      renderWorldbookLists();
+    }
+
+    function renderWorldbookLists() {
+      const html = !state.worldbook.length
+        ? '<div class="text-xs text-slate-400 py-3 text-center border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">暂无世界书模块</div>'
+        : state.worldbook.map(w =>
+            '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">' +
+              '<label class="flex items-start gap-2.5 cursor-pointer min-w-0 flex-1">' +
+                '<input type="checkbox" ' + (w.enabled ? 'checked' : '') + ' onchange="toggleWorldbook(\'' + w.id + '\', this.checked)" class="mt-0.5 accent-amber-500" />' +
+                '<div class="min-w-0">' +
+                  '<div class="text-xs font-bold truncate">' + esc(w.title) + ' <span class="font-normal text-slate-400">(' + w.content.length + '字)</span></div>' +
+                  '<div class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">' + esc(w.content) + '</div>' +
+                '</div>' +
+              '</label>' +
+              '<button onclick="deleteWorldbook(\'' + w.id + '\')" class="text-xs text-slate-400 hover:text-rose-500 shrink-0">🗑️</button>' +
+            '</div>'
+          ).join('');
+      const el1 = document.getElementById('wizWorldbookList');
+      const el2 = document.getElementById('cfgWorldbookList');
+      if (el1) el1.innerHTML = html;
+      if (el2) el2.innerHTML = html;
+    }
+
+    // Character CRUD
+    function openCharModal(id) {
+      editingCharId = id || null;
+      const c = id ? state.roster.find(x => x.id === id) : null;
+      document.getElementById('charModalTitle').textContent = c ? '编辑男主档案' : '添加自定义男主';
+      document.getElementById('cmName').value = c ? c.name : '';
+      document.getElementById('cmRole').value = c ? (c.role || '') : '';
+      document.getElementById('cmTags').value = c && c.tags ? c.tags.join(', ') : '';
+      document.getElementById('cmBio').value = c ? (c.bio || '') : '';
+      openModal('charModal');
+    }
+
+    function saveCharModal() {
+      const name = document.getElementById('cmName').value.trim();
+      if (!name) { showToast('请填写男主姓名', 'error'); return; }
+      const role = document.getElementById('cmRole').value.trim();
+      const tags = document.getElementById('cmTags').value.split(/[,，、]/).map(s => s.trim()).filter(Boolean);
+      const bio = document.getElementById('cmBio').value.trim();
+      if (editingCharId) {
+        const c = state.roster.find(x => x.id === editingCharId);
+        if (c) { c.name = name; c.role = role; c.tags = tags; c.bio = bio; }
+      } else {
+        const id = uid('char');
+        state.roster.push({ id, enabled: true, name, role, tags, bio, accounts: createDefaultCharAccounts(name) });
+        if (!state.firstCharId) state.firstCharId = id;
+      }
+      saveState();
+      closeModal('charModal');
+      if (state.screen === 'wizard') renderWizardStep2();
+      else renderWorkspace();
+      renderConfigPersonaLists();
+      showToast('✅ 男主档案已保存', 'success');
+    }
+
+    function toggleCharEnabled(id, checked) {
+      const c = state.roster.find(x => x.id === id);
+      if (c) { c.enabled = !!checked; saveState(); }
+    }
+
+    function setFirstChar(id) {
+      state.firstCharId = id;
+      saveState();
+      renderWizardStep2();
+    }
+
+    function deleteChar(id) {
+      state.roster = state.roster.filter(x => x.id !== id);
+      saveState();
+      if (state.screen === 'wizard') renderWizardStep2();
+      else renderWorkspace();
+      renderConfigPersonaLists();
+    }
+
+    // Account CRUD + Live Preview
+    function openAccountModal(owner, charId, accId) {
+      editingAccCtx = { owner, charId: charId || null, accId: accId || null };
+      const list = owner === 'player' ? state.playerAccounts : ((state.roster.find(x => x.id === charId) || {}).accounts || []);
+      const acc = accId ? list.find(a => a.id === accId) : null;
+      document.getElementById('accModalTitle').textContent = (acc ? '编辑' : '添加') + (owner === 'player' ? '玩家' : '男主') + '社交账号';
+      document.getElementById('amType').value = acc ? acc.type : 'public';
+      document.getElementById('amAvatar').value = acc ? (acc.avatar || '✨') : '✨';
+      document.getElementById('amName').value = acc ? acc.name : '';
+      document.getElementById('amHandle').value = acc ? acc.handle : '';
+      document.getElementById('amPlatform').value = acc ? acc.platform : 'all';
+      document.getElementById('amBio').value = acc ? (acc.bio || '') : '';
+      document.getElementById('amIso').checked = acc ? !!acc.identityIsolated : false;
+      document.getElementById('btnGenMask').classList.toggle('hidden', document.getElementById('amType').value !== 'anonymous');
+      updateAccLivePreview();
+      openModal('accountModal');
+    }
+
+    function onAccTypeChange(type) {
+      const isAnon = type === 'anonymous';
+      document.getElementById('amIso').checked = isAnon;
+      document.getElementById('btnGenMask').classList.toggle('hidden', !isAnon);
+      if (isAnon && !document.getElementById('amName').value.trim()) {
+        applyRandomMaskedAlias();
+      } else {
+        updateAccLivePreview();
+      }
+    }
+
+    function applyRandomMaskedAlias() {
+      const m = generateMaskedAlias();
+      document.getElementById('amAvatar').value = m.avatar;
+      document.getElementById('amName').value = m.name;
+      document.getElementById('amHandle').value = m.handle;
+      updateAccLivePreview();
+    }
+
+    function updateAccLivePreview() {
+      const acc = {
+        avatar: document.getElementById('amAvatar').value.trim() || '👤',
+        name: document.getElementById('amName').value.trim() || '未命名账号',
+        handle: document.getElementById('amHandle').value.trim() || '@handle',
+        platform: document.getElementById('amPlatform').value,
+        type: document.getElementById('amType').value,
+        bio: document.getElementById('amBio').value.trim(),
+        identityIsolated: document.getElementById('amIso').checked
+      };
+      const isoBadge = acc.identityIsolated
+        ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold">🎭 身份隔离🔒</span>'
+        : '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold">🔗 已关联身份</span>';
+      document.getElementById('accLivePreview').innerHTML =
+        '<div class="flex items-center gap-3">' +
+          '<div class="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-lg shrink-0">' + esc(acc.avatar) + '</div>' +
+          '<div class="min-w-0 flex-1">' +
+            '<div class="flex items-center gap-1.5 flex-wrap"><span class="text-sm font-bold">' + esc(acc.name) + '</span><span class="text-xs text-slate-400 font-mono">' + esc(acc.handle) + '</span></div>' +
+            '<div class="flex items-center gap-1.5 mt-1 flex-wrap"><span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">' + platformBadge(acc.platform) + '</span>' + isoBadge + '</div>' +
+            (acc.bio ? '<div class="text-[11px] text-slate-500 mt-1">' + esc(acc.bio) + '</div>' : '') +
+          '</div>' +
+        '</div>';
+    }
+
+    function saveAccountModal() {
+      const name = document.getElementById('amName').value.trim();
+      if (!name) { showToast('请填写账号昵称', 'error'); return; }
+      let handle = document.getElementById('amHandle').value.trim() || ('@' + uid('u').slice(-6));
+      if (!handle.startsWith('@')) handle = '@' + handle;
+      const data = {
+        id: editingAccCtx.accId || uid('acc'),
+        avatar: document.getElementById('amAvatar').value.trim() || '👤',
+        name,
+        handle,
+        platform: document.getElementById('amPlatform').value,
+        type: document.getElementById('amType').value,
+        bio: document.getElementById('amBio').value.trim(),
+        identityIsolated: document.getElementById('amIso').checked
+      };
+      const list = editingAccCtx.owner === 'player'
+        ? state.playerAccounts
+        : ((state.roster.find(x => x.id === editingAccCtx.charId) || {}).accounts);
+      if (!list) return;
+      const idx = list.findIndex(a => a.id === data.id);
+      if (idx >= 0) list[idx] = data;
+      else list.push(data);
+
+      saveState();
+      closeModal('accountModal');
+      if (state.screen === 'wizard') renderWizardStep2();
+      else renderWorkspace();
+      renderConfigPersonaLists();
+      showToast('✅ 账号已保存', 'success');
+    }
+
+    function deleteAccount(owner, charId, accId) {
+      const list = owner === 'player'
+        ? state.playerAccounts
+        : ((state.roster.find(x => x.id === charId) || {}).accounts);
+      if (!list || list.length <= 1) {
+        showToast('至少需要保留 1 个账号', 'error');
+        return;
+      }
+      const idx = list.findIndex(a => a.id === accId);
+      if (idx >= 0) list.splice(idx, 1);
+      saveState();
+      if (state.screen === 'wizard') renderWizardStep2();
+      else renderWorkspace();
+      renderConfigPersonaLists();
+    }
+
+    // Memory & Identity Console
+    function openMemoryModal() {
+      const c = getActiveChar();
+      document.getElementById('memGlobalToggle').checked = !!state.globalMemorySync;
+      document.getElementById('memPlayerList').innerHTML = state.playerAccounts.map(a =>
+        '<label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer text-xs">' +
+          '<span><strong>' + esc(a.name) + '</strong> <span class="text-slate-400 font-mono">' + esc(a.handle) + '</span></span>' +
+          '<span class="flex items-center gap-1.5"><span class="text-[11px] ' + (a.identityIsolated ? 'text-amber-500 font-bold' : 'text-emerald-500') + '">' + (a.identityIsolated ? '🎭 身份隔离' : '🔓 已关联') + '</span>' +
+          '<input type="checkbox" ' + (a.identityIsolated ? 'checked' : '') + ' onchange="toggleAccIsolation(\'player\', null, \'' + a.id + '\', this.checked)" class="accent-amber-500" /></span>' +
+        '</label>'
+      ).join('');
+      if (c) {
+        document.getElementById('memCharTitle').textContent = '✨ ' + c.name + ' 账号 · 身份隔离状态';
+        document.getElementById('memCharList').innerHTML = (c.accounts || []).map(a =>
+          '<label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer text-xs">' +
+            '<span><strong>' + esc(a.name) + '</strong> <span class="text-slate-400 font-mono">' + esc(a.handle) + '</span></span>' +
+            '<span class="flex items-center gap-1.5"><span class="text-[11px] ' + (a.identityIsolated ? 'text-amber-500 font-bold' : 'text-emerald-500') + '">' + (a.identityIsolated ? '🎭 身份隔离' : '🔓 已关联') + '</span>' +
+            '<input type="checkbox" ' + (a.identityIsolated ? 'checked' : '') + ' onchange="toggleAccIsolation(\'char\', \'' + c.id + '\', \'' + a.id + '\', this.checked)" class="accent-amber-500" /></span>' +
+          '</label>'
+        ).join('');
+      }
+      const lines = c ? buildCrossPlatformMemoryLines(c, state.activeView, getCurrentThreadKey()) : [];
+      document.getElementById('memSyncPreview').textContent = lines.length ? lines.join('\n\n') : '（当前其他平台暂无可同步的互动记录）';
+      openModal('memoryModal');
+    }
+
+    function toggleGlobalMemory(checked) {
+      state.globalMemorySync = !!checked;
+      saveState();
+      renderWorkspace();
+      openMemoryModal();
+    }
+
+    function toggleAccIsolation(owner, charId, accId, isolated) {
+      const list = owner === 'player' ? state.playerAccounts : ((state.roster.find(x => x.id === charId) || {}).accounts || []);
+      const acc = list.find(a => a.id === accId);
+      if (acc) {
+        acc.identityIsolated = !!isolated;
+        saveState();
+        renderWorkspace();
+        openMemoryModal();
+      }
+    }
+
+    // DM Director Console
+    function openDmModal() {
+      renderDmRulesList();
+      document.getElementById('dmOneShotInput').value = '';
+      openModal('dmModal');
+    }
+
+    function renderDmRulesList() {
+      const rules = state.dmRules || [];
+      const activeCnt = rules.filter(r => r.enabled).length;
+      document.getElementById('dmActiveCount').textContent = activeCnt + ' 条生效中';
+      const el = document.getElementById('dmRulesList');
+      if (!rules.length) {
+        el.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">暂无常驻 DM 设定，上方输入即可添加并立刻覆盖旧设定</div>';
+        return;
+      }
+      el.innerHTML = rules.map(r =>
+        '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2 text-xs">' +
+          '<label class="flex items-start gap-2 cursor-pointer flex-1">' +
+            '<input type="checkbox" ' + (r.enabled ? 'checked' : '') + ' onchange="toggleDmRule(\'' + r.id + '\', this.checked)" class="mt-0.5 accent-violet-500" />' +
+            '<span class="' + (r.enabled ? '' : 'line-through opacity-50') + ' leading-relaxed">' + esc(r.text) + '</span>' +
+          '</label>' +
+          '<button onclick="deleteDmRule(\'' + r.id + '\')" class="text-slate-400 hover:text-rose-500 px-1">🗑️</button>' +
+        '</div>'
+      ).join('');
+    }
+
+    function addDmRule() {
+      const inp = document.getElementById('dmNewRuleInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      state.dmRules.push({ id: uid('dm'), text, enabled: true });
+      inp.value = '';
+      saveState();
+      renderDmRulesList();
+      renderWorkspace();
+      showToast('🎬 常驻 DM 设定已生效', 'success');
+    }
+
+    function toggleDmRule(id, enabled) {
+      const r = state.dmRules.find(x => x.id === id);
+      if (r) { r.enabled = !!enabled; saveState(); renderDmRulesList(); renderWorkspace(); }
+    }
+
+    function deleteDmRule(id) {
+      state.dmRules = state.dmRules.filter(x => x.id !== id);
+      saveState();
+      renderDmRulesList();
+      renderWorkspace();
+    }
+
+    async function executeDmOneShot(regenLast) {
+      const text = document.getElementById('dmOneShotInput').value.trim();
+      if (!text) { showToast('请输入单次 DM 导演指令', 'error'); return; }
+      closeModal('dmModal');
+      if (state.activeView === 'x_feed') {
+        state.dmRules.push({ id: uid('dm'), text: '[临时推文指令] ' + text, enabled: true });
+        saveState();
+        await generateMaleLeadTweet();
+        return;
+      }
+      const c = getActiveChar();
+      const key = getCurrentThreadKey();
+      if (!state.threads[key]) state.threads[key] = [];
+      if (regenLast && state.threads[key].length && state.threads[key][state.threads[key].length - 1].role === 'assistant') {
+        state.threads[key].pop();
+        saveState();
+        renderChatMessages(c);
+      }
+      await requestAssistantReply(c, key, text);
+    }
+
+    // Scene Modal
+    function openSceneModal() {
+      const c = getActiveChar();
+      if (!c) return;
+      const sc = (state.scenes && state.scenes[c.id]) || { time: '傍晚', loc: '初始场景', weather: '微风' };
+      document.getElementById('scTime').value = sc.time;
+      document.getElementById('scLoc').value = sc.loc;
+      document.getElementById('scWeather').value = sc.weather;
+      openModal('sceneModal');
+    }
+
+    function saveSceneModal() {
+      const c = getActiveChar();
+      if (!c) return;
+      if (!state.scenes) state.scenes = {};
+      state.scenes[c.id] = {
+        time: document.getElementById('scTime').value.trim() || '傍晚',
+        loc: document.getElementById('scLoc').value.trim() || '初始场景',
+        weather: document.getElementById('scWeather').value.trim() || '微风'
+      };
+      saveState();
+      closeModal('sceneModal');
+      renderWorkspace();
+    }
+
+    // JSON Export / Import
+    function exportJsonBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'romance_sim_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('📦 存档已导出为 .json 文件', 'success');
+    }
+
+    function triggerImportJson() {
+      document.getElementById('jsonFileInput').click();
+    }
+
+    function handleImportJson(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const def = createBlankState();
+          state = Object.assign(def, parsed);
+          state.apiConfig = Object.assign(def.apiConfig, parsed.apiConfig || {});
+          saveState();
+          applyTheme();
+          if (state.hasLaunched && state.roster.length) showWorkspace();
+          else showWizard();
+          closeModal('configModal');
+          showToast('✅ 存档导入成功！', 'success');
+        } catch (err) {
+          showToast('导入失败：JSON 格式不正确', 'error');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 12. BOOTSTRAP
+    // =========================================================================
+    function initApp() {
+      try {
+        applyTheme();
+        if (state.screen === 'workspace' && state.hasLaunched && state.roster.length) {
+          showWorkspace();
+        } else {
+          showWizard();
+        }
+      } catch (err) {
+        console.error('Init error:', err);
+        state = createBlankState();
+        applyTheme();
+        showWizard();
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
